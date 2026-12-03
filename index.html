@@ -63,46 +63,77 @@ dialog::backdrop{background:#0008}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const STAGES=["استفسار","تأهيل","عرض","متابعة","حجز","دفع","تجربة","تجديد"];
-const CH=["الجوال","واتساب","زيارة","موقع","إنستغرام","إحالة"];
-const SV=["مساحة عمل مشتركة","قاعة الابتكار","كبسولة","استشارة","احتضان","أخرى"];
+const CH=["الجوال","واتساب","زيارة","موقع","إنستغرام","تيك توك","سناب شات","إحالة"];
+const SV=["مساحة عمل مشتركة","قاعة الابتكار","كبسولة","مكاتب إدارية","مكاتب افتراضية","برامج مشاريع التخرج","استشارة","احتضان","أخرى"];
+// القنوات التي لا يوجد فيها وقت وصول ولا زمن رد (العميل حاضر)
+const NO_ARRIVAL=["زيارة"];
+const DAYS=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+// إعدادات ساعات العمل الافتراضية (تتغير من تبويب الإعدادات وتُحفظ في قاعدة البيانات)
+let SET={days:[0,1,2,3,4],start:"09:00",end:"17:00",mode:"work"},ROLE="";
+// المساحات التي لا تقبل أكثر من حجز في نفس الوقت (عدّلها حسب الواقع)
+const EXCLUSIVE=["قاعة الابتكار"];
 const SCH={
 clients:{t:"العملاء",f:[["name","الاسم","text",1],["phone","الجوال (05XXXXXXXX)","phone"],["email","البريد","text"],["source","المصدر","sel",0,CH],["status","حالة العميل","sel",1,["جديد","نشط","سابق"]],["service","الخدمة المهتم بها","sel",1,SV],["notes","ملاحظات","area"]]},
-leads:{t:"الاستفسارات والفرص",f:[["title","الاستفسار","text",1],["client","العميل","ref",1,"clients"],["channel","القناة","sel",1,CH],["service","الخدمة","sel",1,SV],["arrived","وقت الوصول","dt",1],["reply","وقت أول رد","dt",1],["stage","المرحلة","sel",1,STAGES],["result","النتيجة","sel",1,["مفتوح","حجز","مغلق"]],["owner","مسؤول المتابعة","text",1],["next","المتابعة القادمة","date"],["loss","سبب الخسارة","sel",0,["السعر","لا رد","اختار منافس","الموقع","التوقيت","غير ذلك"]]]},
-bookings:{t:"الحجوزات والمدفوعات",f:[["title","المعرّف","text",1],["client","العميل","ref",1,"clients"],["space","المساحة/النوع","sel",1,SV],["start","البداية","dt",1],["end","النهاية","dt",1],["due","المبلغ المستحق","num",1],["paid","المحصّل","num",1],["pay","حالة الدفع","sel",1,["غير مدفوع","جزئي","مدفوع"]],["due_date","تاريخ الاستحقاق","date"],["audit","حالة التدقيق","sel",0,["بانتظار","تم التدقيق"]]]},
+leads:{t:"الاستفسارات والفرص",f:[["title","الاستفسار","text",1],["client","العميل","ref",1,"clients"],["channel","القناة","sel",1,CH],["service","الخدمة","sel",1,SV],["arrived","وقت الوصول","dt",1],["reply","وقت أول رد","dt"],["stage","المرحلة","sel",1,STAGES],["result","النتيجة","sel",1,["مفتوح","حجز","مغلق"]],["owner","مسؤول المتابعة","owner",1],["next","المتابعة القادمة","date"],["loss","سبب الخسارة","sel",0,["السعر","لا رد","اختار منافس","الموقع","التوقيت","غير ذلك"]],["rt_manual","زمن الرد يدوياً بالدقائق (اختياري، يتجاوز الحساب التلقائي)","num"]]},
+bookings:{t:"الحجوزات والمدفوعات",f:[["title","المعرّف","text",1],["client","العميل","ref",1,"clients"],["space","المساحة/النوع","sel",1,SV],["start","البداية","dt",1],["end","النهاية","dt",1],["due","المبلغ المستحق","num",1],["paid","المحصّل","num",1],["pay","حالة الدفع (تلقائي)","calc"],["due_date","تاريخ الاستحقاق","date"],["audit","حالة التدقيق","sel",0,["بانتظار","تم التدقيق"]]]},
 faq:{t:"أسئلة الموظفين والإجابات",f:[["title","السؤال","text",1],["ctx","التفاصيل والسياق","area"],["cat","التصنيف","sel",1,["أسعار","مساحات","سياسات","دفع","أخرى"]],["status","الحالة","sel",1,["غير معروف","قيد المراجعة","تمت الإجابة"]],["ans","الإجابة المعتمدة","area"],["by","معتمد من","text"],["adate","تاريخ الاعتماد","date"]]}
 };
-let D={clients:[],leads:[],bookings:[],faq:[]},tab="dash",q="",db=null,ref=null,saving=false,pend=false,own=false;
-const $=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,9),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let D={clients:[],leads:[],bookings:[],faq:[]},tab="dash",q="",ME="",VER={};
+const $=s=>document.querySelector(s),uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,10)),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const normP=p=>{let d=String(p||"").replace(/\D/g,"");if(d.startsWith("00966"))d="0"+d.slice(5);else if(d.startsWith("966"))d="0"+d.slice(3);else if(d.length==9&&d[0]=="5")d="0"+d;return d};
 const cname=id=>(D.clients.find(c=>c.id==id)||{}).name||"—";
-const mins=l=>l.arrived&&l.reply?Math.round((new Date(l.reply)-new Date(l.arrived))/6e4):null;
+const isVisit=l=>NO_ARRIVAL.includes(l.channel);
+// دقائق العمل بين وقتين حسب أيام وساعات العمل في الإعدادات
+function bizMins(a,b){const s=new Date(a),e=new Date(b);if(!(e>s))return 0;if(SET.mode!="work")return Math.round((e-s)/6e4);
+const[sh,sm]=SET.start.split(":").map(Number),[eh,em]=SET.end.split(":").map(Number);let t=0;const d=new Date(s);d.setHours(0,0,0,0);
+for(let i=0;d<e&&i<800;i++){if(SET.days.includes(d.getDay())){const ws=new Date(d),we=new Date(d);ws.setHours(sh,sm,0,0);we.setHours(eh,em,0,0);const o=Math.min(we,e)-Math.max(ws,s);if(o>0)t+=o}d.setDate(d.getDate()+1)}
+return Math.round(t/6e4)}
+const mins=l=>{if(isVisit(l))return null;if(l.rt_manual!==undefined&&l.rt_manual!==""&&!isNaN(+l.rt_manual))return Math.round(+l.rt_manual);return l.arrived&&l.reply?bizMins(l.arrived,l.reply):null};
+const fmtM=m=>m==null||m==="—"?"—":m<60?m+" د":(m/60).toFixed(1).replace(/\.0$/,"")+" س";
 const rem=b=>(+b.due||0)-(+b.paid||0);
 const hrs=b=>b.start&&b.end?Math.max(0,(new Date(b.end)-new Date(b.start))/36e5).toFixed(1):"";
-const miss=(k,r)=>SCH[k].f.filter(f=>f[3]&&!r[f[0]]&&!(k=="leads"&&f[0]=="reply"&&0)).map(f=>f[1]);
+const miss=(k,r)=>SCH[k].f.filter(f=>f[3]&&!r[f[0]]&&!(k=="leads"&&f[0]=="arrived"&&isVisit(r))).map(f=>f[1]);
 const complete=(k,r)=>{const m=miss(k,r);return m.length?`<span class="bad">ناقص (${m.length})</span>`:`<span class="ok">مكتمل</span>`};
-const today=()=>new Date().toISOString().slice(0,10);
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const late=l=>l.result=="مفتوح"&&(!l.owner||!l.next||l.next<today());
+const noReply=l=>l.result=="مفتوح"&&!isVisit(l)&&!l.reply&&!(l.rt_manual!==undefined&&l.rt_manual!=="");
+const waLink=p=>{const n=normP(p);return /^05\d{8}$/.test(n)?"https://wa.me/966"+n.slice(1):""};
+const waBtn=p=>{const u=waLink(p);return u?` <a class="btn" style="background:#1a7f4b;text-decoration:none;display:inline-block" href="${u}" target="_blank" rel="noopener">واتساب</a> <a class="btn g" style="text-decoration:none;display:inline-block" href="tel:${normP(p)}">اتصال</a>`:""};
+const payOf=b=>{const due=+b.due||0,paid=+b.paid||0;return paid<=0?"غير مدفوع":paid>=due?"مدفوع":"جزئي"};
+const owners=()=>[...new Set(D.leads.map(l=>(l.owner||"").trim()).concat(ME).filter(Boolean))].sort();
 function setSt(t){$("#st").textContent=t}
 const SB_URL="https://itpkuoqhfxrsoladukhb.supabase.co",SB_KEY="sb_publishable_Z-hWJCZ2Hg0WMlMwYBlyyQ_0XOOyoiQ";
 let sb=null;
-async function sbSave(k,n){setSt("جارٍ الحفظ...");const{error}=await sb.from("records").upsert({id:n.id,kind:k,data:n,updated_at:new Date().toISOString()});setSt(error?"تعذّر الحفظ: "+error.message:"تم الحفظ")}
-async function sbDel(k,id){const{error}=await sb.from("records").delete().eq("id",id);setSt(error?"تعذّر الحذف: "+error.message:"تم الحذف")}
-async function pull(){let rows=[],from=0;for(;;){const{data,error}=await sb.from("records").select("id,kind,data").order("id").range(from,from+999);if(error){setSt("تعذّر التحميل");return}rows=rows.concat(data);if(data.length<1000)break;from+=1000}
-const N={clients:[],leads:[],bookings:[],faq:[]};rows.forEach(r=>{if(N[r.kind])N[r.kind].push({...r.data,id:r.id})});D=N;if(!$("#dlg").open)view()}
+// يحفظ السجل ويرجع رسالة خطأ أو "" عند النجاح. يرفض الحفظ إذا عدّل شخص آخر السجل بعد فتحه.
+// base = نسخة السجل لحظة فتح النافذة (فارغة للسجل الجديد)
+async function sbSave(k,n,base){setSt("جارٍ الحفظ...");
+if(base){const{data:cur,error:e1}=await sb.from("records").select("updated_at").eq("id",n.id).maybeSingle();
+if(e1){setSt("تعذّر الحفظ");return "تعذّر الاتصال بقاعدة البيانات: "+e1.message}
+if(cur&&new Date(cur.updated_at).getTime()!=new Date(base).getTime()){setSt("تعارض");return "عدّل شخص آخر هذا السجل بعد فتحك له. أغلق النافذة وافتحه من جديد ثم أعد التعديل."}}
+const now=new Date().toISOString();n.updated_by=ME;n.updated_at_local=now;
+const{data,error}=await sb.from("records").upsert({id:n.id,kind:k,data:n,updated_at:now}).select("updated_at").single();
+if(error){setSt("تعذّر الحفظ");return "تعذّر الحفظ: "+error.message}
+VER[n.id]=data.updated_at;setSt("تم الحفظ");return ""}
+// حذف ناعم: السجل يبقى في قاعدة البيانات مع علامة الحذف ويمكن استرجاعه
+async function sbDel(k,r,base){const n={...r,deleted_at:new Date().toISOString(),deleted_by:ME};const err=await sbSave(k,n,base);setSt(err?err:"تم الحذف");return err}
+async function pull(){let rows=[],from=0;for(;;){const{data,error}=await sb.from("records").select("id,kind,data,updated_at").order("id").range(from,from+999);if(error){setSt("تعذّر التحميل");return}rows=rows.concat(data);if(data.length<1000)break;from+=1000}
+const N={clients:[],leads:[],bookings:[],faq:[]};VER={};rows.forEach(r=>{VER[r.id]=r.updated_at;if(r.kind=="settings"&&r.id=="settings"){SET={...SET,...r.data};return}if(N[r.kind]&&!(r.data&&r.data.deleted_at))N[r.kind].push({...r.data,id:r.id})});D=N;if(!$("#dlg").open)view()}
 function showLogin(m){$("#login").style.display="flex";$("#lerr").textContent=m||""}
 async function doLogin(){$("#lerr").textContent="";const{error}=await sb.auth.signInWithPassword({email:$("#le").value.trim(),password:$("#lp").value});if(error)return showLogin("البريد أو كلمة المرور غير صحيحة");start()}
-async function start(){$("#login").style.display="none";$("#out").style.display="";setSt("متصل");await pull();sb.channel("rec").on("postgres_changes",{event:"*",schema:"public",table:"records"},()=>pull()).subscribe();setInterval(pull,30000)}
-function cell(k,f,r){const v=r[f[0]];if(f[2]=="ref")return esc(cname(v));if(f[2]=="num")return v?Number(v).toLocaleString("ar-SA"):"";if(f[2]=="dt"&&v)return esc(v.replace("T"," "));if(f[2]=="sel"&&v)return `<span class="tag">${esc(v)}</span>`;return esc(v)}
-function extra(k,r){if(k=="clients")return`<td>${D.leads.filter(l=>l.client==r.id).length} / ${D.bookings.filter(b=>b.client==r.id).length}</td>`;if(k=="leads"){const m=mins(r);return`<td>${m==null?"—":m+" د"}</td><td>${complete(k,r)}</td>`}if(k=="bookings")return`<td>${hrs(r)}</td><td class="${rem(r)>0?"warn":"ok"}">${rem(r).toLocaleString("ar-SA")}</td><td>${complete(k,r)}</td>`;return""}
+async function start(){const{data:u}=await sb.auth.getUser();ME=(u&&u.user&&u.user.email)||"";
+try{const{data:s,error:se}=await sb.from("staff").select("role").eq("email",ME).maybeSingle();ROLE=se?"admin":(s&&s.role)||"staff"}catch(_){ROLE="admin"}/* بدون جدول staff يُسمح للجميع بالإعدادات */$("#login").style.display="none";$("#out").style.display="";setSt("متصل");await pull();sb.channel("rec").on("postgres_changes",{event:"*",schema:"public",table:"records"},()=>pull()).subscribe();setInterval(pull,30000)}
+function cell(k,f,r){const v=r[f[0]];if(f[2]=="calc")return `<span class="tag">${esc(payOf(r))}</span>`;if(f[2]=="ref")return esc(cname(v));if(f[2]=="num")return v?Number(v).toLocaleString("ar-SA"):"";if(f[2]=="dt"&&v)return esc(v.replace("T"," "));if(f[2]=="sel"&&v)return `<span class="tag">${esc(v)}</span>`;return esc(v)}
+function extra(k,r){if(k=="clients")return`<td>${D.leads.filter(l=>l.client==r.id).length} / ${D.bookings.filter(b=>b.client==r.id).length}</td>`;if(k=="leads"){const m=mins(r);return`<td>${isVisit(r)?'<span class="hint">زيارة</span>':fmtM(m)}</td><td>${complete(k,r)}</td>`}if(k=="bookings")return`<td>${hrs(r)}</td><td class="${rem(r)>0?"warn":"ok"}">${rem(r).toLocaleString("ar-SA")}</td><td>${complete(k,r)}</td>`;return""}
 const EH={clients:"<th>استفسارات / حجوزات</th>",leads:"<th>زمن أول رد</th><th>اكتمال</th>",bookings:"<th>الساعات</th><th>المتبقي</th><th>اكتمال</th>",faq:""};
 function match(k,r){const s=q.trim().toLowerCase();if(!s)return true;const n=normP(s);const hay=Object.values(r).join(" ").toLowerCase()+" "+(r.client?cname(r.client).toLowerCase():"");return hay.includes(s)||(n.length>=5&&normP(r.phone||"").includes(n))}
 function table(k,rows,filt){const S=SCH[k];const cols=S.f.slice(0,k=="clients"?6:8);return`<div class="tw"><table><tr>${cols.map(f=>`<th>${f[1].replace(/ \(.*\)/,"")}</th>`).join("")}${EH[k]}</tr>${rows.map(r=>`<tr class="r" data-k="${k}" data-id="${r.id}">${cols.map(f=>`<td>${cell(k,f,r)}</td>`).join("")}${extra(k,r)}</tr>`).join("")||`<tr><td colspan="9" class="hint">لا توجد سجلات</td></tr>`}</table></div>`}
 let fv="";
 function view(){document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t==tab));const m=$("#m");
 if(tab=="dash")return dash(m);
+if(tab=="settings")return settings(m);
 const k=tab,S=SCH[k];let rows=D[k].filter(r=>match(k,r));
-const views={leads:[["","الكل"],["open","المفتوحة"],["noowner","بلا مسؤول"],["late","متأخرة/بلا متابعة"],["incomplete","ناقصة"]],bookings:[["","الكل"],["unpaid","غير مكتمل الدفع"],["audit","تحتاج تدقيق"],["incomplete","ناقصة"]],clients:[["","الكل"],["dup","مكرر محتمل"]],faq:[["","الكل"],["wait","بانتظار إجابة"],["done","المعتمدة"]]}[k];
-if(fv=="open")rows=rows.filter(r=>r.result=="مفتوح");if(fv=="noowner")rows=rows.filter(r=>!r.owner);if(fv=="late")rows=rows.filter(late);if(fv=="incomplete")rows=rows.filter(r=>miss(k,r).length);
+const views={leads:[["","الكل"],["open","المفتوحة"],["noreply","بلا رد بعد"],["noowner","بلا مسؤول"],["late","متأخرة/بلا متابعة"],["incomplete","ناقصة"]],bookings:[["","الكل"],["unpaid","غير مكتمل الدفع"],["audit","تحتاج تدقيق"],["incomplete","ناقصة"]],clients:[["","الكل"],["dup","مكرر محتمل"]],faq:[["","الكل"],["wait","بانتظار إجابة"],["done","المعتمدة"]]}[k];
+if(fv=="open")rows=rows.filter(r=>r.result=="مفتوح");if(fv=="noreply")rows=rows.filter(noReply);if(fv=="noowner")rows=rows.filter(r=>!r.owner);if(fv=="late")rows=rows.filter(late);if(fv=="incomplete")rows=rows.filter(r=>miss(k,r).length);
 if(fv=="unpaid")rows=rows.filter(r=>rem(r)>0);if(fv=="audit")rows=rows.filter(r=>r.audit!="تم التدقيق");
 if(fv=="dup"){const c={};D.clients.forEach(x=>{const p=normP(x.phone);if(p)c[p]=(c[p]||0)+1});rows=rows.filter(r=>c[normP(r.phone)]>1)}
 if(fv=="wait")rows=rows.filter(r=>r.status!="تمت الإجابة");if(fv=="done")rows=rows.filter(r=>r.status=="تمت الإجابة");
@@ -112,36 +143,73 @@ m.querySelectorAll("tr.r").forEach(tr=>tr.onclick=()=>edit(tr.dataset.k,tr.datas
 function cnt(a,f){const o={};a.forEach(x=>{const k=f(x)||"غير محدد";o[k]=(o[k]||0)+1});return o}
 function bars(o,c,ord){const e=Object.entries(o);if(!ord)e.sort((a,b)=>b[1]-a[1]);const mx=Math.max(1,...e.map(x=>x[1]));return e.length?e.map(([a,b])=>`<div style="display:flex;align-items:center;gap:8px;margin:5px 0"><span style="width:100px;font-size:13px;overflow:hidden;text-overflow:ellipsis">${esc(a)}</span><div style="flex:1;background:var(--bg);border-radius:5px"><div style="width:${b/mx*100}%;background:${c||"var(--ac)"};height:14px;border-radius:5px"></div></div><b style="min-width:48px;text-align:left">${b.toLocaleString("ar-SA")}</b></div>`).join(""):'<span class="hint">لا توجد بيانات</span>'}
 function dash(m){const L=D.leads,B=D.bookings;const open=L.filter(l=>l.result=="مفتوح"),ms=L.map(mins).filter(x=>x!=null);const avg=ms.length?Math.round(ms.reduce((a,b)=>a+b,0)/ms.length):"—";
+const won=L.filter(l=>l.result=="حجز").length,lostN=L.filter(l=>l.result=="مغلق").length;
 const due=B.reduce((a,b)=>a+(+b.due||0),0),paid=B.reduce((a,b)=>a+(+b.paid||0),0);const inc=L.filter(r=>miss("leads",r).length).length+B.filter(r=>miss("bookings",r).length).length;
-const K=[["العملاء",D.clients.length,"clients",""],["استفسارات مفتوحة",open.length,"leads","open"],["بلا مسؤول",L.filter(l=>!l.owner).length,"leads","noowner"],["متابعات متأخرة",L.filter(late).length,"leads","late"],["متوسط أول رد (د)",avg,"",""],["الحجوزات",B.length,"bookings",""],["المحصّل / المستحق",paid.toLocaleString("ar-SA")+" / "+due.toLocaleString("ar-SA"),"bookings","unpaid"],["معدل التحويل",L.length?Math.round(L.filter(l=>l.result=="حجز").length/L.length*100)+"%":"—","leads",""],["سجلات ناقصة",inc,"leads","incomplete"]];
-const mo={};L.filter(l=>l.arrived).map(l=>l.arrived.slice(0,7)).sort().forEach(x=>mo[x]=(mo[x]||0)+1);const rev={};B.forEach(b=>{const s=b.space||"غير محدد";rev[s]=(rev[s]||0)+(+b.paid||0)});
+const K=[["العملاء",D.clients.length,"clients",""],["استفسارات مفتوحة",open.length,"leads","open"],["بلا مسؤول",L.filter(l=>!l.owner).length,"leads","noowner"],["متابعات متأخرة",L.filter(late).length,"leads","late"],["بلا رد بعد",L.filter(noReply).length,"leads","noreply"],["متوسط أول رد"+(SET.mode=="work"?" (ساعات العمل)":""),fmtM(avg),"",""],["الحجوزات",B.length,"bookings",""],["المحصّل / المستحق",paid.toLocaleString("ar-SA")+" / "+due.toLocaleString("ar-SA"),"bookings","unpaid"],["معدل التحويل (من المحسومة)",won+lostN?Math.round(won/(won+lostN)*100)+"%":"—","leads",""],["سجلات ناقصة",inc,"leads","incomplete"]];
+const mo={};L.map(l=>l.arrived||l.created||"").filter(Boolean).map(x=>x.slice(0,7)).sort().forEach(x=>mo[x]=(mo[x]||0)+1);const rev={};B.forEach(b=>{const s=b.space||"غير محدد";rev[s]=(rev[s]||0)+(+b.paid||0)});
 const lost={};L.filter(l=>l.result=="مغلق").forEach(l=>lost[l.loss||"غير محدد"]=(lost[l.loss||"غير محدد"]||0)+1);
 m.innerHTML=`<div class="grid">${K.map(x=>`<div class="k" data-t="${x[2]}" data-v="${x[3]}"><b>${x[1]}</b><span>${x[0]}</span></div>`).join("")}</div>
 <div class="sec"><h3>مسار الفرص</h3><div class="bk">${STAGES.map(s=>`<div class="col"><b>${s} (${L.filter(l=>l.stage==s&&l.result=="مفتوح").length})</b>${L.filter(l=>l.stage==s&&l.result=="مفتوح").map(l=>`<div class="i" data-id="${l.id}">${esc(l.title)}<br><span class="hint">${esc(cname(l.client))}</span></div>`).join("")}</div>`).join("")}</div></div>
-<div class="cg"><div class="sec"><h3>الاستفسارات حسب القناة</h3>${bars(cnt(L,l=>l.channel))}</div><div class="sec"><h3>الاستفسارات حسب الخدمة</h3>${bars(cnt(L,l=>l.service),"#eda155")}</div><div class="sec"><h3>الاستفسارات حسب الشهر</h3>${bars(mo,"var(--warn)",1)}</div><div class="sec"><h3>حالة الدفع</h3>${bars(cnt(B,b=>b.pay),"var(--ok)")}</div><div class="sec"><h3>المحصّل حسب الخدمة</h3>${bars(rev,"var(--ac)")}</div><div class="sec"><h3>أسباب الخسارة</h3>${bars(lost,"var(--bad)")}</div></div>
+<div class="cg"><div class="sec"><h3>الاستفسارات حسب القناة</h3>${bars(cnt(L,l=>l.channel))}</div><div class="sec"><h3>الاستفسارات حسب الخدمة</h3>${bars(cnt(L,l=>l.service),"#eda155")}</div><div class="sec"><h3>الاستفسارات حسب الشهر</h3>${bars(mo,"var(--warn)",1)}</div><div class="sec"><h3>حالة الدفع</h3>${bars(cnt(B,payOf),"var(--ok)")}</div><div class="sec"><h3>المحصّل حسب الخدمة</h3>${bars(rev,"var(--ac)")}</div><div class="sec"><h3>أسباب الخسارة</h3>${bars(lost,"var(--bad)")}</div></div>
 <div class="sec"><h3>المتابعات اليوم</h3>${table("leads",L.filter(l=>l.result=="مفتوح"&&l.next&&l.next<=today()))}</div>
 <p class="hint">المؤشرات محسوبة من البيانات المسجلة فقط؛ راجع السجلات الناقصة قبل الاعتماد على معدل التحويل أو زمن الاستجابة.</p>`;
 m.querySelectorAll(".k").forEach(c=>c.onclick=()=>{if(c.dataset.t){tab=c.dataset.t;fv=c.dataset.v;view()}});
 m.querySelectorAll(".i").forEach(c=>c.onclick=()=>edit("leads",c.dataset.id));m.querySelectorAll("tr.r").forEach(tr=>tr.onclick=()=>edit(tr.dataset.k,tr.dataset.id))}
-function edit(k,id){const S=SCH[k];const r=id?{...D[k].find(x=>x.id==id)}:{id:uid()};if(!id){if(k=="leads"){r.arrived=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);r.result="مفتوح";r.stage="استفسار"}if(k=="clients"){r.status="جديد"}if(k=="faq")r.status="غير معروف"}
+function edit(k,id){const S=SCH[k];const r=id?{...D[k].find(x=>x.id==id)}:{id:uid()};if(!id){if(k=="leads"){r.arrived=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);r.result="مفتوح";r.stage="استفسار";r.owner=ME;r.created=today()}if(k=="clients"){r.status="جديد"}if(k=="faq")r.status="غير معروف"}
 const d=$("#dlg");const inp=f=>{const[key,l,t,req,o]=f,v=r[key]??"";const a=`data-k="${key}"`;
 if(t=="sel")return`<select ${a}><option value=""></option>${o.map(x=>`<option ${x==v?"selected":""}>${x}</option>`).join("")}</select>`;
 if(t=="ref")return`<select ${a}><option value=""></option>${D.clients.map(c=>`<option value="${c.id}" ${c.id==v?"selected":""}>${esc(c.name)} ${esc(c.phone||"")}</option>`).join("")}</select>`;
 if(t=="area")return`<textarea rows="3" ${a}>${esc(v)}</textarea>`;
+if(t=="owner")return`<input ${a} list="ownl" value="${esc(v)}" placeholder="اختر من القائمة"><datalist id="ownl">${owners().map(o=>`<option value="${esc(o)}">`).join("")}</datalist>`;
+if(t=="calc")return`<input value="${esc(payOf(r))}" disabled><span class="hint">تُحسب من المبلغ المستحق والمحصّل عند الحفظ</span>`;
 return`<input ${a} type="${t=="dt"?"datetime-local":t=="date"?"date":t=="num"?"number":"text"}" ${t=="phone"?'inputmode="tel"':""} value="${esc(v)}">`};
-let extraH="";if(k=="clients"&&id){const Ls=D.leads.filter(l=>l.client==id),Bs=D.bookings.filter(b=>b.client==id);extraH=`<div class="sec"><h3>صفحة العميل</h3>استفسارات: ${Ls.length} · حجوزات: ${Bs.length} · إجمالي المحصّل: ${Bs.reduce((a,b)=>a+(+b.paid||0),0).toLocaleString("ar-SA")}<br><span class="hint">آخر حجز: ${Bs.map(b=>b.start).sort().pop()?.replace("T"," ")||"—"} · آخر استفسار: ${Ls.map(l=>l.arrived).sort().pop()?.replace("T"," ")||"—"}</span></div>`}
-d.innerHTML=`<h3 style="margin-top:0">${S.t} — ${id?"تعديل":"جديد"}</h3>${extraH}${S.f.map(f=>`<div class="f"><label>${f[1]}${f[3]?" *":""}</label>${inp(f)}</div>`).join("")}<div id="er" class="err"></div><div class="bar"><button class="btn" id="sv">حفظ</button><button class="btn g" id="cl">إلغاء</button>${id?'<button class="btn d" id="dl">حذف</button>':""}</div>`;
+let extraH="";
+if(k=="leads"&&r.client){const c=D.clients.find(x=>x.id==r.client);if(c&&waLink(c.phone))extraH=`<div class="bar">${esc(c.name)}${waBtn(c.phone)}</div>`}
+if(k=="clients"&&id){const Ls=D.leads.filter(l=>l.client==id),Bs=D.bookings.filter(b=>b.client==id);extraH=`<div class="sec"><h3>صفحة العميل${waBtn(r.phone)}</h3>استفسارات: ${Ls.length} · حجوزات: ${Bs.length} · إجمالي المحصّل: ${Bs.reduce((a,b)=>a+(+b.paid||0),0).toLocaleString("ar-SA")}<br><span class="hint">آخر حجز: ${Bs.map(b=>b.start).sort().pop()?.replace("T"," ")||"—"} · آخر استفسار: ${Ls.map(l=>l.arrived).sort().pop()?.replace("T"," ")||"—"}</span></div>`}
+d.innerHTML=`<h3 style="margin-top:0">${S.t} — ${id?"تعديل":"جديد"}</h3>${extraH}${S.f.map(f=>`<div class="f" data-f="${f[0]}"><label>${f[1]}${f[3]?" *":""}</label>${inp(f)}</div>`).join("")}<div id="er" class="err"></div><div class="bar"><button class="btn" id="sv">حفظ</button><button class="btn g" id="cl">إلغاء</button>${id?'<button class="btn d" id="dl">حذف</button>':""}</div>`;
 d.showModal();$("#cl").onclick=()=>d.close();
-if(id)$("#dl").onclick=()=>{if(confirm("حذف السجل نهائياً؟")){D[k]=D[k].filter(x=>x.id!=id);sbDel(k,id);d.close();view()}};
-$("#sv").onclick=()=>{const n={...r};d.querySelectorAll("[data-k]").forEach(e=>n[e.dataset.k]=e.value.trim());let e=[];
+if(k=="leads"){const chSel=d.querySelector('[data-k="channel"]'),tg=()=>{const v=NO_ARRIVAL.includes(chSel.value);["arrived","reply","rt_manual"].forEach(x=>{const w=d.querySelector(`[data-f="${x}"]`);if(w)w.style.display=v?"none":""})};chSel.onchange=tg;tg()}
+const base=id?VER[id]:null,busy=on=>d.querySelectorAll(".bar .btn").forEach(b=>b.disabled=on);
+if(id)$("#dl").onclick=async()=>{
+if(k=="clients"){const nl=D.leads.filter(l=>l.client==id).length,nb=D.bookings.filter(b=>b.client==id).length;if(nl||nb){$("#er").innerHTML=`لا يمكن حذف عميل مرتبط بـ ${nl} استفسار و ${nb} حجز. احذفها أو انقلها لعميل آخر أولاً.`;return}}
+if(!confirm("حذف السجل؟ (يبقى محفوظاً في قاعدة البيانات ويمكن استرجاعه)"))return;
+busy(true);const err=await sbDel(k,r,base);busy(false);if(err){$("#er").innerHTML=esc(err);return}
+D[k]=D[k].filter(x=>x.id!=id);d.close();view()};
+$("#sv").onclick=async()=>{const n={...r};d.querySelectorAll("[data-k]").forEach(e=>n[e.dataset.k]=e.value.trim());let e=[];
 if(k=="clients"){n.phone=normP(n.phone);if(!n.phone&&!n.email)e.push("أدخل الجوال أو البريد");if(n.phone&&!/^05\d{8}$/.test(n.phone))e.push("صيغة الجوال يجب أن تكون 05XXXXXXXX");
 const du=D.clients.find(c=>c.id!=n.id&&((n.phone&&c.phone==n.phone)||(n.email&&c.email&&c.email.toLowerCase()==n.email.toLowerCase())));if(du)e.push("العميل موجود مسبقاً: "+du.name+" — اربط الاستفسار به بدل إنشاء عميل جديد")}
 if(k=="leads"&&n.result=="مغلق"&&!n.loss)e.push("سبب الخسارة إلزامي عند الإغلاق بدون حجز");
 if(k=="leads"&&n.result=="مفتوح"&&!n.next)e.push("حدّد موعد المتابعة القادمة");
-if(k=="faq"&&n.status=="تمت الإجابة"&&!n.ans)e.push("اكتب الإجابة المعتمدة");
+if(k=="leads"){
+if(isVisit(n)){n.arrived="";n.reply="";n.rt_manual=""}// الزيارة: لا وقت وصول ولا زمن رد
+else if(!n.arrived)e.push("حدّد وقت الوصول");
+if(n.rt_manual!==""&&n.rt_manual!==undefined&&(isNaN(+n.rt_manual)||+n.rt_manual<0))e.push("زمن الرد اليدوي يجب أن يكون رقماً موجباً بالدقائق");
+if(n.reply&&n.arrived&&n.reply<n.arrived)e.push("وقت أول رد لا يمكن أن يسبق وقت الوصول");
+if(!n.created)n.created=(n.arrived||today()).slice(0,10);
+if(n.result=="حجز"&&STAGES.indexOf(n.stage)<STAGES.indexOf("حجز"))n.stage="حجز";// النتيجة "حجز" تعني أن المرحلة وصلت للحجز على الأقل
+if(n.result!="مغلق")n.loss="";}
+if(k=="bookings"){const due=+n.due,paid=+n.paid;
+if(n.due!==""&&(isNaN(due)||due<0))e.push("المبلغ المستحق يجب أن يكون رقماً موجباً");
+if(n.paid!==""&&(isNaN(paid)||paid<0))e.push("المحصّل يجب أن يكون رقماً موجباً");
+if(!isNaN(due)&&!isNaN(paid)&&paid>due)e.push("المحصّل أكبر من المبلغ المستحق");
+if(n.start&&n.end&&n.end<=n.start)e.push("النهاية يجب أن تكون بعد البداية");
+if(EXCLUSIVE.includes(n.space)&&n.start&&n.end){const c=D.bookings.find(b=>b.id!=n.id&&b.space==n.space&&b.start&&b.end&&b.start<n.end&&n.start<b.end);
+if(c)e.push(`تعارض: ${esc(n.space)} محجوزة من ${esc(c.start.replace("T"," "))} إلى ${esc(c.end.replace("T"," "))} (${esc(c.title)} — ${esc(cname(c.client))})`)}
+n.pay=payOf(n);}
 if(e.length){$("#er").innerHTML=e.join("<br>");return}
-const i=D[k].findIndex(x=>x.id==n.id);if(i<0)D[k].push(n);else D[k][i]=n;sbSave(k,n);d.close();view()}}
-function boot(){$("#nav").innerHTML=[["dash","اللوحة"],...Object.keys(SCH).map(k=>[k,SCH[k].t])].map(x=>`<button data-t="${x[0]}">${x[1]}</button>`).join("");
+busy(true);const err=await sbSave(k,n,base);busy(false);if(err){$("#er").innerHTML=esc(err);return}
+const i=D[k].findIndex(x=>x.id==n.id);if(i<0)D[k].push(n);else D[k][i]=n;d.close();view()}}
+function settings(m){const can=ROLE!="staff";
+m.innerHTML=`<div class="sec" style="max-width:560px"><h3>ساعات العمل لحساب زمن الاستجابة</h3>
+<div class="f"><label>طريقة الحساب</label><select id="s_mode" ${can?"":"disabled"}><option value="work" ${SET.mode=="work"?"selected":""}>ساعات العمل فقط (لا يُحسب الليل والإجازات)</option><option value="clock" ${SET.mode=="clock"?"selected":""}>الوقت الكامل (24 ساعة)</option></select></div>
+<div class="f"><label>أيام العمل</label><div style="display:flex;flex-wrap:wrap;gap:10px">${DAYS.map((n,i)=>`<label style="display:flex;gap:4px;align-items:center;color:var(--tx)"><input type="checkbox" style="width:auto" data-day="${i}" ${SET.days.includes(i)?"checked":""} ${can?"":"disabled"}>${n}</label>`).join("")}</div></div>
+<div class="bar"><div class="f" style="flex:1"><label>بداية الدوام</label><input type="time" id="s_start" value="${esc(SET.start)}" ${can?"":"disabled"}></div><div class="f" style="flex:1"><label>نهاية الدوام</label><input type="time" id="s_end" value="${esc(SET.end)}" ${can?"":"disabled"}></div></div>
+<p class="hint">مثال: استفسار وصل الخميس 4:30 م وتم الرد الأحد 9:30 ص = 60 دقيقة عمل (30 د الخميس + 30 د الأحد). ويمكن لأي استفسار إدخال زمن الرد يدوياً من نافذته.</p>
+<div id="s_er" class="err"></div>${can?'<button class="btn" id="s_sv">حفظ الإعدادات</button>':'<p class="hint">تعديل الإعدادات للمشرف فقط.</p>'}</div>`;
+if(!can)return;$("#s_sv").onclick=async()=>{const n={id:"settings",mode:$("#s_mode").value,start:$("#s_start").value,end:$("#s_end").value,days:[...m.querySelectorAll("[data-day]")].filter(x=>x.checked).map(x=>+x.dataset.day)};
+if(n.mode=="work"){if(!n.days.length)return $("#s_er").textContent="اختر يوم عمل واحداً على الأقل";if(!n.start||!n.end||n.end<=n.start)return $("#s_er").textContent="نهاية الدوام يجب أن تكون بعد بدايته"}
+const err=await sbSave("settings",n,VER.settings);if(err)return $("#s_er").textContent=err;SET={...SET,...n};$("#s_er").textContent="";setSt("تم حفظ الإعدادات")}}
+function boot(){$("#nav").innerHTML=[["dash","اللوحة"],...Object.keys(SCH).map(k=>[k,SCH[k].t]),["settings","الإعدادات"]].map(x=>`<button data-t="${x[0]}">${x[1]}</button>`).join("");
 $("#nav").onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;fv="";view()}};
 $("#gs").oninput=e=>{q=e.target.value;if(q&&tab=="dash")tab="clients";view()};view()}
 boot();
