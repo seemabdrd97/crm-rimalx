@@ -87,9 +87,17 @@ const normP=p=>{let d=String(p||"").replace(/\D/g,"");if(d.startsWith("00966"))d
 const cname=id=>(D.clients.find(c=>c.id==id)||{}).name||"—";
 const isVisit=l=>NO_ARRIVAL.includes(l.channel);
 // دقائق العمل بين وقتين حسب أيام وساعات العمل في الإعدادات
+// جدول الدوام: لكل يوم من الأسبوع قائمة فترات {s,e}. فترة نهايتها قبل بدايتها = تمتد لبعد منتصف الليل
+const sched=()=>{if(SET.sched)return SET.sched;const o={};for(let i=0;i<7;i++)o[i]=SET.days.includes(i)?[{s:SET.start,e:SET.end}]:[];return o};
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+// الاستثناءات بالتاريخ: off = إجازة، hours = ساعات خاصة لأيام الدوام في الفترة (مثل رمضان)
+function shiftsFor(d){const ds=ymd(d),base=sched()[d.getDay()]||[],ex=(SET.ex||[]).find(x=>x.from&&x.from<=ds&&ds<=(x.to||x.from));
+if(ex){if(ex.type=="off"||!base.length)return[];return ex.shifts||[]}return base}
 function bizMins(a,b){const s=new Date(a),e=new Date(b);if(!(e>s))return 0;if(SET.mode!="work")return Math.round((e-s)/6e4);
-const[sh,sm]=SET.start.split(":").map(Number),[eh,em]=SET.end.split(":").map(Number);let t=0;const d=new Date(s);d.setHours(0,0,0,0);
-for(let i=0;d<e&&i<800;i++){if(SET.days.includes(d.getDay())){const ws=new Date(d),we=new Date(d);ws.setHours(sh,sm,0,0);we.setHours(eh,em,0,0);const o=Math.min(we,e)-Math.max(ws,s);if(o>0)t+=o}d.setDate(d.getDate()+1)}
+let t=0;const d=new Date(s);d.setHours(0,0,0,0);d.setDate(d.getDate()-1);
+for(let i=0;d<e&&i<800;i++){for(const sh of shiftsFor(d)){if(!sh.s||!sh.e)continue;const[a1,a2]=sh.s.split(":").map(Number),[b1,b2]=sh.e.split(":").map(Number);
+const ws=new Date(d),we=new Date(d);ws.setHours(a1,a2,0,0);we.setHours(b1,b2,0,0);if(we<=ws)we.setDate(we.getDate()+1);const o=Math.min(we,e)-Math.max(ws,s);if(o>0)t+=o}
+d.setDate(d.getDate()+1)}
 return Math.round(t/6e4)}
 const mins=l=>{if(isVisit(l))return null;if(l.rt_manual!==undefined&&l.rt_manual!==""&&!isNaN(+l.rt_manual))return Math.round(+l.rt_manual);return l.arrived&&l.reply?bizMins(l.arrived,l.reply):null};
 const fmtM=m=>m==null||m==="—"?"—":m<60?m+" د":(m/60).toFixed(1).replace(/\.0$/,"")+" س";
@@ -139,6 +147,7 @@ function table(k,rows,filt){const S=SCH[k];const cols=S.f.slice(0,k=="clients"?6
 let fv="";
 function view(){document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t==tab));const m=$("#m");
 if(tab=="dash")return dash(m);
+m.onclick=null;m.onchange=null;
 if(tab=="settings")return settings(m);
 if(tab=="mine")return mine(m);
 const k=tab,S=SCH[k];let rows=D[k].filter(r=>match(k,r));
@@ -227,26 +236,48 @@ if(e.length){$("#er").innerHTML=e.join("<br>");return}
 busy(true);const err=await sbSave(k,n,base);busy(false);if(err){$("#er").innerHTML=esc(err);return}
 const i=D[k].findIndex(x=>x.id==n.id);if(i<0)D[k].push(n);else D[k][i]=n;d.close();view()}}
 const trow=(x,can)=>`<div class="bar trow"><input class="tn" placeholder="الاسم" value="${esc(x.name)}" ${can?"":"disabled"}><input class="te" placeholder="الإيميل" dir="ltr" value="${esc(x.email)}" ${can?"":"disabled"}>${can?'<button class="btn g trm" title="حذف">✕</button>':""}</div>`;
+const srow=(x,can)=>`<div class="srow" style="display:flex;gap:6px;align-items:center;margin-bottom:4px"><input type="time" class="ss" value="${esc(x.s||"")}" ${can?"":"disabled"}><span>إلى</span><input type="time" class="se" value="${esc(x.e||"")}" ${can?"":"disabled"}>${can?'<button class="btn g srm" style="padding:3px 9px" title="حذف الفترة">✕</button>':""}</div>`;
+const exrow=(x,can)=>`<div class="exrow" style="border:1px solid var(--bd);border-radius:8px;padding:8px;margin-bottom:8px"><div class="bar" style="margin-bottom:6px"><input class="exl" placeholder="الاسم (مثل: رمضان، اليوم الوطني)" value="${esc(x.label||"")}" ${can?"":"disabled"}><select class="ext" ${can?"":"disabled"}><option value="off" ${x.type!="hours"?"selected":""}>إجازة</option><option value="hours" ${x.type=="hours"?"selected":""}>ساعات خاصة</option></select>${can?'<button class="btn g exrm" title="حذف">✕</button>':""}</div>
+<div class="bar" style="margin-bottom:6px"><label class="hint">من</label><input type="date" class="exf" value="${esc(x.from||"")}" ${can?"":"disabled"}><label class="hint">إلى</label><input type="date" class="exto" value="${esc(x.to||"")}" ${can?"":"disabled"}></div>
+<div class="exh" style="${x.type=="hours"?"":"display:none"}"><div class="shl">${(x.shifts||[{s:"",e:""}]).map(y=>srow(y,can)).join("")}</div>${can?'<button class="btn g sadd" style="padding:3px 10px;font-size:13px">+ فترة</button>':""}</div></div>`;
+const readShifts=el=>[...el.querySelectorAll(":scope > .shl > .srow, :scope .shl > .srow")].map(r=>({s:r.querySelector(".ss").value,e:r.querySelector(".se").value})).filter(x=>x.s||x.e);
 function settings(m){const can=ROLE!="staff";
 m.innerHTML=`<div class="sec" style="max-width:560px"><h3>ساعات العمل لحساب زمن الاستجابة</h3>
 <div class="f"><label>طريقة الحساب</label><select id="s_mode" ${can?"":"disabled"}><option value="work" ${SET.mode=="work"?"selected":""}>ساعات العمل فقط (لا يُحسب الليل والإجازات)</option><option value="clock" ${SET.mode=="clock"?"selected":""}>الوقت الكامل (24 ساعة)</option></select></div>
-<div class="f"><label>أيام العمل</label><div style="display:flex;flex-wrap:wrap;gap:10px">${DAYS.map((n,i)=>`<label style="display:flex;gap:4px;align-items:center;color:var(--tx)"><input type="checkbox" style="width:auto" data-day="${i}" ${SET.days.includes(i)?"checked":""} ${can?"":"disabled"}>${n}</label>`).join("")}</div></div>
-<div class="bar"><div class="f" style="flex:1"><label>بداية الدوام</label><input type="time" id="s_start" value="${esc(SET.start)}" ${can?"":"disabled"}></div><div class="f" style="flex:1"><label>نهاية الدوام</label><input type="time" id="s_end" value="${esc(SET.end)}" ${can?"":"disabled"}></div></div>
-<p class="hint">مثال: استفسار وصل الخميس 4:30 م وتم الرد الأحد 9:30 ص = 60 دقيقة عمل (30 د الخميس + 30 د الأحد). ويمكن لأي استفسار إدخال زمن الرد يدوياً من نافذته.</p>
+<div class="f"><label>جدول الدوام الأسبوعي</label><p class="hint">لكل يوم فترة أو أكثر (مثلاً دوام صباحي ومسائي). اليوم بدون فترات = إجازة. إذا كانت النهاية قبل البداية تُحسب لبعد منتصف الليل.</p>
+${DAYS.map((n,i)=>`<div class="dayrow" data-day="${i}" style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--bd)"><b style="width:70px;padding-top:7px">${n}</b><div style="flex:1"><div class="shl">${(sched()[i]||[]).map(x=>srow(x,can)).join("")||'<span class="hint off">إجازة</span>'}</div>${can?'<button class="btn g sadd" style="padding:3px 10px;font-size:13px">+ فترة</button>':""}</div></div>`).join("")}</div>
+<p class="hint">مثال: استفسار وصل الخميس 4:30 م وتم الرد الأحد 9:30 ص، والدوام 9–5 = 60 دقيقة عمل. ويمكن لأي استفسار إدخال زمن الرد يدوياً من نافذته.</p></div>
+<div class="sec" style="max-width:560px"><h3>استثناءات بالتاريخ</h3><p class="hint">إجازات رسمية، أو فترات بساعات مختلفة مثل رمضان. تتقدم على الجدول الأسبوعي في التواريخ المحددة. "ساعات خاصة" تنطبق على أيام الدوام فقط.</p>
+<div id="s_ex">${(SET.ex||[]).map(x=>exrow(x,can)).join("")}</div>${can?'<button class="btn g" id="s_exadd">+ استثناء</button>':""}
 </div>
 <div class="sec" style="max-width:560px"><h3>الموظفون</h3><p class="hint">الاسم يظهر في كل النظام بدل الإيميل. الإيميل لازم يطابق إيميل دخول الموظف.</p>
-<div id="s_team">${(TEAM().length?TEAM():[{name:"",email:ME}]).map(x=>trow(x,can)).join("")}</div>
+<div id="s_team">${(TEAM().length?TEAM():[{name:"",email:""}]).map(x=>trow(x,can)).join("")}${TEAM().length?"":`<p class="hint">ابدأ بنفسك: إيميلك هو ${esc(ME)}</p>`}</div>
 ${can?'<button class="btn g" id="s_add">+ موظف</button>':""}</div>
 <div class="sec" style="max-width:560px"><div id="s_er" class="err"></div>${can?'<button class="btn" id="s_sv">حفظ الإعدادات</button>':'<p class="hint">تعديل الإعدادات للمشرف فقط.</p>'}</div>`;
 if(!can)return;
 m.querySelector("#s_team").onclick=e=>{if(e.target.classList.contains("trm"))e.target.closest(".trow").remove()};
 $("#s_add").onclick=()=>{$("#s_team").insertAdjacentHTML("beforeend",trow({name:"",email:""},true));$("#s_team .trow:last-child input").focus()};
-$("#s_sv").onclick=async()=>{const n={id:"settings",mode:$("#s_mode").value,start:$("#s_start").value,end:$("#s_end").value,days:[...m.querySelectorAll("[data-day]")].filter(x=>x.checked).map(x=>+x.dataset.day)};
+m.onclick=e=>{const b=e.target;
+if(b.classList.contains("sadd")){const l=b.parentElement.querySelector(".shl");l.querySelector(".off")?.remove();l.insertAdjacentHTML("beforeend",srow({s:"",e:""},true));l.lastElementChild.querySelector(".ss").focus()}
+if(b.classList.contains("srm")){const l=b.closest(".shl");b.closest(".srow").remove();if(!l.children.length&&l.closest(".dayrow"))l.innerHTML='<span class="hint off">إجازة</span>'}
+if(b.classList.contains("exrm"))b.closest(".exrow").remove();
+if(b.id=="s_exadd"){$("#s_ex").insertAdjacentHTML("beforeend",exrow({type:"off"},true));$("#s_ex").lastElementChild.querySelector(".exl").focus()}};
+m.onchange=e=>{if(e.target.classList.contains("ext"))e.target.closest(".exrow").querySelector(".exh").style.display=e.target.value=="hours"?"":"none"};
+$("#s_sv").onclick=async()=>{const n={id:"settings",mode:$("#s_mode").value,sched:{}};
+for(const r of m.querySelectorAll(".dayrow"))n.sched[r.dataset.day]=readShifts(r);
+n.days=Object.keys(n.sched).filter(k=>n.sched[k].length).map(Number);const f=n.sched[n.days[0]]?.[0];n.start=f?f.s:"09:00";n.end=f?f.e:"17:00";
+n.ex=[...m.querySelectorAll("#s_ex .exrow")].map(r=>({label:r.querySelector(".exl").value.trim(),type:r.querySelector(".ext").value,from:r.querySelector(".exf").value,to:r.querySelector(".exto").value||r.querySelector(".exf").value,shifts:r.querySelector(".ext").value=="hours"?readShifts(r.querySelector(".exh")):[]}));
+const allSh=Object.values(n.sched).flat().concat(n.ex.flatMap(x=>x.shifts));
+if(allSh.some(x=>!x.s||!x.e))return $("#s_er").textContent="كل فترة تحتاج وقت بداية ونهاية";
+if(allSh.some(x=>x.s==x.e))return $("#s_er").textContent="فيه فترة بدايتها ونهايتها نفس الوقت";
+if(n.mode=="work"&&!n.days.length)return $("#s_er").textContent="حدّد فترة دوام ليوم واحد على الأقل";
+if(n.ex.some(x=>!x.from))return $("#s_er").textContent="كل استثناء يحتاج تاريخ بداية";
+if(n.ex.some(x=>x.to<x.from))return $("#s_er").textContent="تاريخ نهاية الاستثناء قبل بدايته";
+if(n.ex.some(x=>x.type=="hours"&&!x.shifts.length))return $("#s_er").textContent="الاستثناء بساعات خاصة يحتاج فترة واحدة على الأقل";
 n.team=[...m.querySelectorAll("#s_team .trow")].map(r=>({name:r.querySelector(".tn").value.trim(),email:r.querySelector(".te").value.trim().toLowerCase()})).filter(x=>x.name||x.email);
 if(n.team.some(x=>!x.name||!x.email))return $("#s_er").textContent="كل موظف يحتاج اسم وإيميل";
 if(n.team.some(x=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email)))return $("#s_er").textContent="فيه إيميل غير صحيح";
 if(new Set(n.team.map(x=>x.email)).size!=n.team.length)return $("#s_er").textContent="فيه إيميل مكرر";
-if(n.mode=="work"){if(!n.days.length)return $("#s_er").textContent="اختر يوم عمل واحداً على الأقل";if(!n.start||!n.end||n.end<=n.start)return $("#s_er").textContent="نهاية الدوام يجب أن تكون بعد بدايته"}
 const err=await sbSave("settings",n,VER.settings);if(err)return $("#s_er").textContent=err;SET={...SET,...n};$("#who").textContent=ME?"👤 "+nameOf(ME):"";$("#s_er").textContent="";setSt("تم حفظ الإعدادات")}}
 // ===== متابعات كل موظف =====
 let EMP=null;// null = الموظف الحالي، "" = الفريق كامل
