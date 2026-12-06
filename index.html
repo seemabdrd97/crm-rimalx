@@ -65,6 +65,7 @@ dialog::backdrop{background:#0008}
 <dialog id="dlg"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
+const APP_VER="2026-12-06 (قائمة الأوقات)";
 const STAGES=["استفسار","تأهيل","عرض","متابعة","حجز","دفع","تجربة","تجديد"];
 const CH=["الجوال","واتساب","زيارة","موقع","إنستغرام","تيك توك","سناب شات","إحالة"];
 const SV=["مساحة عمل مشتركة","قاعة الابتكار","كبسولة","مكاتب إدارية","مكاتب افتراضية","برامج مشاريع التخرج","استشارة","احتضان","أخرى"];
@@ -242,7 +243,11 @@ if(e.length){$("#er").innerHTML=e.join("<br>");return}
 busy(true);const err=await sbSave(k,n,base);busy(false);if(err){$("#er").innerHTML=esc(err);return}
 const i=D[k].findIndex(x=>x.id==n.id);if(i<0)D[k].push(n);else D[k][i]=n;d.close();view()}}
 const trow=(x,can)=>`<div class="bar trow"><input class="tn" placeholder="الاسم" value="${esc(x.name)}" ${can?"":"disabled"}><input class="te" placeholder="الإيميل" dir="ltr" value="${esc(x.email)}" ${can?"":"disabled"}>${can?'<button class="btn g trm" title="حذف">✕</button>':""}</div>`;
-const srow=(x,can)=>`<div class="srow" style="display:flex;gap:6px;align-items:center;margin-bottom:4px"><input type="time" class="ss" value="${esc(x.s||"")}" ${can?"":"disabled"}><span>إلى</span><input type="time" class="se" value="${esc(x.e||"")}" ${can?"":"disabled"}>${can?'<button class="btn g srm" style="padding:3px 9px" title="حذف الفترة">✕</button>':""}</div>`;
+// قائمة أوقات كل 15 دقيقة بصيغة عربية واضحة (بدل منتقي الوقت في المتصفح)
+const tLabel=v=>{const[h,mm]=v.split(":").map(Number),h12=h%12||12;return`${h12}:${String(mm).padStart(2,"0")} ${h<12?"ص":"م"}${v=="00:00"?" (منتصف الليل)":v=="12:00"?" (الظهر)":""}`};
+const TIMES=[...Array(96)].map((_,i)=>String(Math.floor(i/4)).padStart(2,"0")+":"+String(i%4*15).padStart(2,"0"));
+const tSel=(cls,v,can)=>`<select class="${cls}" ${can?"":"disabled"} style="flex:1"><option value="">— اختاري —</option>${(v&&!TIMES.includes(v)?[v]:[]).concat(TIMES).map(t=>`<option value="${t}" ${t==v?"selected":""}>${tLabel(t)}</option>`).join("")}</select>`;
+const srow=(x,can)=>`<div class="srow" style="display:flex;gap:6px;align-items:center;margin-bottom:4px">${tSel("ss",x.s||"",can)}<span>إلى</span>${tSel("se",x.e||"",can)}${can?'<button class="btn g srm" style="padding:3px 9px" title="حذف الفترة">✕</button>':""}</div>`;
 const exrow=(x,can)=>`<div class="exrow" style="border:1px solid var(--bd);border-radius:8px;padding:8px;margin-bottom:8px"><div class="bar" style="margin-bottom:6px"><input class="exl" placeholder="الاسم (مثل: رمضان، اليوم الوطني)" value="${esc(x.label||"")}" ${can?"":"disabled"}><select class="ext" ${can?"":"disabled"}><option value="off" ${x.type!="hours"?"selected":""}>إجازة</option><option value="hours" ${x.type=="hours"?"selected":""}>ساعات خاصة</option></select>${can?'<button class="btn g exrm" title="حذف">✕</button>':""}</div>
 <div class="bar" style="margin-bottom:6px"><label class="hint">من</label><input type="date" class="exf" value="${esc(x.from||"")}" ${can?"":"disabled"}><label class="hint">إلى</label><input type="date" class="exto" value="${esc(x.to||"")}" ${can?"":"disabled"}></div>
 <div class="exh" style="${x.type=="hours"?"":"display:none"}"><div class="shl">${(x.shifts||[{s:"",e:""}]).map(y=>srow(y,can)).join("")}</div>${can?'<button class="btn g sadd" style="padding:3px 10px;font-size:13px">+ فترة</button>':""}</div></div>`;
@@ -250,7 +255,9 @@ const readShifts=el=>[...el.querySelectorAll(":scope > .shl > .srow, :scope .shl
 function settings(m){const can=ROLE!="staff";
 m.innerHTML=`<div class="sec" style="max-width:560px"><h3>ساعات العمل لحساب زمن الاستجابة</h3>
 <div class="f"><label>طريقة الحساب</label><select id="s_mode" ${can?"":"disabled"}><option value="work" ${curVer().mode!="clock"?"selected":""}>ساعات العمل فقط (لا يُحسب الليل والإجازات)</option><option value="clock" ${curVer().mode=="clock"?"selected":""}>الوقت الكامل (24 ساعة)</option></select></div>
-<div class="f"><label>يسري التغيير من تاريخ</label><input type="date" id="s_eff" value="${today()}" ${can?"":"disabled"}><span class="hint">الاستفسارات قبل هذا التاريخ تبقى محسوبة بالجدول القديم. اختاري تاريخاً سابقاً فقط إذا كان الجدول القديم مسجلاً خطأ.</span></div>
+<div class="f"><label>تطبيق التغيير على</label><select id="s_effm" ${can?"":"disabled"}><option value="all" ${SET.versions?"":"selected"}>كل الاستفسارات (تصحيح: يُعاد حساب زمن الرد للكل)</option><option value="from" ${SET.versions?"selected":""}>من تاريخ معيّن فقط (القديمة تبقى بجدولها القديم)</option></select>
+<div id="s_effw" style="margin-top:6px;${SET.versions?"":"display:none"}"><input type="date" id="s_eff" value="${today()}" ${can?"":"disabled"}></div>
+<span class="hint">استخدمي "كل الاستفسارات" إذا كان الجدول المسجل غلط من الأساس. واستخدمي "من تاريخ" إذا تغيّر الدوام فعلاً (مثلاً من الشهر الجاي).</span></div>
 ${versions().length>1?`<details class="f"><summary class="hint" style="cursor:pointer">سجل تغييرات الدوام (${versions().length})</summary>${versions().slice().reverse().map(v=>`<div class="hint" style="padding:4px 0;border-bottom:1px solid var(--bd)"><b>${v.from<"1000"?"البداية":"من "+esc(v.from)}</b>${v.by?" · "+esc(nameOf(v.by)):""}: ${v.mode=="clock"?"الوقت الكامل":DAYS.map((n,i)=>(v.sched[i]||[]).length?n+" "+v.sched[i].map(x=>x.s+"–"+x.e).join("، "):"").filter(Boolean).join(" | ")||"بدون دوام"}</div>`).join("")}</details>`:""}
 <div class="f"><label>جدول الدوام الأسبوعي</label><p class="hint">لكل يوم فترة أو أكثر (مثلاً دوام صباحي ومسائي). اليوم بدون فترات = إجازة. إذا كانت النهاية قبل البداية تُحسب لبعد منتصف الليل.</p>
 ${DAYS.map((n,i)=>`<div class="dayrow" data-day="${i}" style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--bd)"><b style="width:70px;padding-top:7px">${n}</b><div style="flex:1"><div class="shl">${(sched()[i]||[]).map(x=>srow(x,can)).join("")||'<span class="hint off">إجازة</span>'}</div>${can?'<button class="btn g sadd" style="padding:3px 10px;font-size:13px">+ فترة</button>':""}</div></div>`).join("")}</div>
@@ -261,7 +268,7 @@ ${DAYS.map((n,i)=>`<div class="dayrow" data-day="${i}" style="display:flex;gap:8
 <div class="sec" style="max-width:560px"><h3>الموظفون</h3><p class="hint">الاسم يظهر في كل النظام بدل الإيميل. الإيميل لازم يطابق إيميل دخول الموظف.</p>
 <div id="s_team">${(TEAM().length?TEAM():[{name:"",email:""}]).map(x=>trow(x,can)).join("")}${TEAM().length?"":`<p class="hint">ابدأ بنفسك: إيميلك هو ${esc(ME)}</p>`}</div>
 ${can?'<button class="btn g" id="s_add">+ موظف</button>':""}</div>
-<div class="sec" style="max-width:560px"><div id="s_er" class="err"></div>${can?'<button class="btn" id="s_sv">حفظ الإعدادات</button>':'<p class="hint">تعديل الإعدادات للمشرف فقط.</p>'}</div>`;
+<div class="sec" style="max-width:560px"><div id="s_er" class="err"></div>${can?'<button class="btn" id="s_sv">حفظ الإعدادات</button>':'<p class="hint">تعديل الإعدادات للمشرف فقط.</p>'}<p class="hint" style="margin-top:10px">نسخة النظام: ${APP_VER}</p></div>`;
 if(!can)return;
 m.querySelector("#s_team").onclick=e=>{if(e.target.classList.contains("trm"))e.target.closest(".trow").remove()};
 $("#s_add").onclick=()=>{$("#s_team").insertAdjacentHTML("beforeend",trow({name:"",email:""},true));$("#s_team .trow:last-child input").focus()};
@@ -270,14 +277,15 @@ if(b.classList.contains("sadd")){const l=b.parentElement.querySelector(".shl");l
 if(b.classList.contains("srm")){const l=b.closest(".shl");b.closest(".srow").remove();if(!l.children.length&&l.closest(".dayrow"))l.innerHTML='<span class="hint off">إجازة</span>'}
 if(b.classList.contains("exrm"))b.closest(".exrow").remove();
 if(b.id=="s_exadd"){$("#s_ex").insertAdjacentHTML("beforeend",exrow({type:"off"},true));$("#s_ex").lastElementChild.querySelector(".exl").focus()}};
-m.onchange=e=>{if(e.target.classList.contains("ext"))e.target.closest(".exrow").querySelector(".exh").style.display=e.target.value=="hours"?"":"none"};
-$("#s_sv").onclick=async()=>{const n={id:"settings",mode:$("#s_mode").value,sched:{}},eff=$("#s_eff").value||today();
+m.onchange=e=>{if(e.target.id=="s_effm")$("#s_effw").style.display=e.target.value=="from"?"":"none";if(e.target.classList.contains("ext"))e.target.closest(".exrow").querySelector(".exh").style.display=e.target.value=="hours"?"":"none"};
+$("#s_sv").onclick=async()=>{const n={id:"settings",mode:$("#s_mode").value,sched:{}},eff=$("#s_effm").value=="all"?"0000-01-01":($("#s_eff").value||today());
 for(const r of m.querySelectorAll(".dayrow"))n.sched[r.dataset.day]=readShifts(r);
 n.days=Object.keys(n.sched).filter(k=>n.sched[k].length).map(Number);const f=n.sched[n.days[0]]?.[0];n.start=f?f.s:"09:00";n.end=f?f.e:"17:00";
 {const before=verAt(eff),same=JSON.stringify(before.sched)==JSON.stringify(n.sched)&&(before.mode||"work")==n.mode;
 let vs=versions().filter(v=>v.from<eff);if(!vs.length)vs=[{...versions()[0],from:"0000-01-01"}];
 if(!same||versions().some(v=>v.from>=eff))vs.push({from:eff,mode:n.mode,sched:n.sched,by:ME});
-n.versions=vs.filter((v,i)=>i==0||JSON.stringify(v.sched)!=JSON.stringify(vs[i-1].sched)||v.mode!=vs[i-1].mode)}
+n.versions=vs.filter((v,i)=>i==0||JSON.stringify(v.sched)!=JSON.stringify(vs[i-1].sched)||v.mode!=vs[i-1].mode);
+if(eff=="0000-01-01")n.versions=[{from:eff,mode:n.mode,sched:n.sched,by:ME}]}
 n.ex=[...m.querySelectorAll("#s_ex .exrow")].map(r=>({label:r.querySelector(".exl").value.trim(),type:r.querySelector(".ext").value,from:r.querySelector(".exf").value,to:r.querySelector(".exto").value||r.querySelector(".exf").value,shifts:r.querySelector(".ext").value=="hours"?readShifts(r.querySelector(".exh")):[]}));
 const allSh=Object.values(n.sched).flat().concat(n.ex.flatMap(x=>x.shifts));
 if(allSh.some(x=>!x.s||!x.e))return $("#s_er").textContent="كل فترة تحتاج وقت بداية ونهاية";
