@@ -65,7 +65,7 @@ dialog::backdrop{background:#0008}
 <dialog id="dlg"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-const APP_VER="2026-12-06 (قائمة الأوقات)";
+const APP_VER="2026-12-06 (رسائل واتساب)";
 const STAGES=["استفسار","تأهيل","عرض","متابعة","حجز","دفع","تجربة","تجديد"];
 const CH=["الجوال","واتساب","زيارة","موقع","إنستغرام","تيك توك","سناب شات","إحالة"];
 const SV=["مساحة عمل مشتركة","قاعة الابتكار","كبسولة","مكاتب إدارية","مكاتب افتراضية","برامج مشاريع التخرج","استشارة","احتضان","أخرى"];
@@ -118,8 +118,15 @@ let LP="all";// فترة مسار الخسارات
 const lostAt=l=>l.lost_at||(l.arrived||"").slice(0,10)||l.created||"";
 const inLP=l=>{if(LP=="all")return true;const d=lostAt(l);if(!d)return false;const t=today();if(LP=="m")return d.slice(0,7)==t.slice(0,7);if(LP=="y")return d.slice(0,4)==t.slice(0,4);return (new Date(t)-new Date(d))/864e5<=90};
 const noReply=l=>l.result=="مفتوح"&&!isVisit(l)&&!l.reply&&!(l.rt_manual!==undefined&&l.rt_manual!=="");
-const waLink=p=>{const n=normP(p);return /^05\d{8}$/.test(n)?"https://wa.me/966"+n.slice(1):""};
-const waBtn=p=>{const u=waLink(p);return u?` <a class="btn" style="background:#1a7f4b;text-decoration:none;display:inline-block" href="${u}" target="_blank" rel="noopener">واتساب</a> <a class="btn g" style="text-decoration:none;display:inline-block" href="tel:${normP(p)}">اتصال</a>`:""};
+const waLink=(p,t)=>{const n=normP(p);return /^05\d{8}$/.test(n)?"https://wa.me/966"+n.slice(1)+(t?"?text="+encodeURIComponent(t):""):""};
+// ===== رسائل واتساب الجاهزة (تُدار من الإعدادات) =====
+const TPL=()=>Array.isArray(SET.tpl)?SET.tpl.filter(t=>t&&t.text):[];
+const ST_OPTS=()=>[["","أي حالة"],...["مفتوح","حجز","مغلق"].map(x=>["r:"+x,"النتيجة: "+x]),...STAGES.map(x=>["s:"+x,"المرحلة: "+x])];
+// الرسائل المناسبة لاستفسار حسب الخدمة والحالة؛ الأكثر تحديداً أولاً
+const tplMatch=l=>TPL().filter(t=>(!t.svc||t.svc==l.service)&&(!t.st||t.st=="r:"+l.result||t.st=="s:"+l.stage)).sort((a,b)=>(!!b.svc+!!b.st)-(!!a.svc+!!a.st));
+const tplFill=(s,l,c)=>String(s).replace(/\{(الاسم|الخدمة|الموظف|الاستفسار)\}/g,(_,k)=>({"الاسم":(c&&c.name)||"","الخدمة":l.service||"","الموظف":nameOf(l.owner||ME),"الاستفسار":l.title||""})[k]);
+const waBox=(l,c,ms)=>{if(!c||!waLink(c.phone))return"";return`<div class="sec" style="margin:0 0 10px"><div class="bar"><b>${esc(c.name)}</b>${waBtn(c.phone)}</div>${TPL().length?`<div class="f" style="margin:8px 0 0"><label>رسالة واتساب (تقدر تعدّلها قبل الإرسال)</label><select id="wa_t"><option value="">بدون رسالة</option>${ms.map((t,i)=>`<option value="${i}" ${i==0?"selected":""}>${esc(t.name||"رسالة "+(i+1))}</option>`).join("")}</select><textarea id="wa_x" rows="3" style="margin-top:6px">${esc(ms[0]?tplFill(ms[0].text,l,c):"")}</textarea>${ms.length?"":'<span class="hint">ما فيه رسالة جاهزة لهذه الخدمة والحالة. تضاف من الإعدادات.</span>'}</div>`:""}</div>`};
+const waBtn=p=>{const u=waLink(p);return u?` <a class="btn wa" data-p="${normP(p)}" style="background:#1a7f4b;text-decoration:none;display:inline-block" href="${u}" target="_blank" rel="noopener">واتساب</a> <a class="btn g" style="text-decoration:none;display:inline-block" href="tel:${normP(p)}">اتصال</a>`:""};
 const payOf=b=>{const due=+b.due||0,paid=+b.paid||0;return paid<=0?"غير مدفوع":paid>=due?"مدفوع":"جزئي"};
 // قائمة الموظفين (الاسم + الإيميل) تُدار من تبويب الإعدادات
 const TEAM=()=>Array.isArray(SET.team)?SET.team.filter(x=>x&&x.email):[];
@@ -198,11 +205,16 @@ return`<input ${a} list="ownl" value="${esc(v)}" placeholder="اختر من ال
 if(t=="calc")return`<input value="${esc(payOf(r))}" disabled><span class="hint">تُحسب من المبلغ المستحق والمحصّل عند الحفظ</span>`;
 return`<input ${a} type="${t=="dt"?"datetime-local":t=="date"?"date":t=="num"?"number":"text"}" ${t=="phone"?'inputmode="tel"':""} value="${esc(v)}">`};
 let extraH="";
-if(k=="leads"&&r.client){const c=D.clients.find(x=>x.id==r.client);if(c&&waLink(c.phone))extraH=`<div class="bar">${esc(c.name)}${waBtn(c.phone)}</div>`}
-if(k=="clients"&&id){const Ls=D.leads.filter(l=>l.client==id),Bs=D.bookings.filter(b=>b.client==id);extraH=`<div class="sec"><h3>صفحة العميل${waBtn(r.phone)}</h3>استفسارات: ${Ls.length} · حجوزات: ${Bs.length} · إجمالي المحصّل: ${Bs.reduce((a,b)=>a+(+b.paid||0),0).toLocaleString("ar-SA")}<br><span class="hint">آخر حجز: ${Bs.map(b=>b.start).sort().pop()?.replace("T"," ")||"—"} · آخر استفسار: ${Ls.map(l=>l.arrived).sort().pop()?.replace("T"," ")||"—"}</span></div>`}
+if(k=="leads")extraH=`<div id="wabox">${waBox(r,D.clients.find(x=>x.id==r.client),tplMatch(r))}</div>`;
+if(k=="clients"&&id){const Ls=D.leads.filter(l=>l.client==id),Bs=D.bookings.filter(b=>b.client==id),pl={service:r.service,owner:ME};extraH=`<div id="wabox">${waBox(pl,r,tplMatch(pl))}</div><div class="sec"><h3>صفحة العميل</h3>استفسارات: ${Ls.length} · حجوزات: ${Bs.length} · إجمالي المحصّل: ${Bs.reduce((a,b)=>a+(+b.paid||0),0).toLocaleString("ar-SA")}<br><span class="hint">آخر حجز: ${Bs.map(b=>b.start).sort().pop()?.replace("T"," ")||"—"} · آخر استفسار: ${Ls.map(l=>l.arrived).sort().pop()?.replace("T"," ")||"—"}</span></div>`}
 d.innerHTML=`<h3 style="margin-top:0">${S.t} — ${id?"تعديل":"جديد"}</h3>${extraH}${S.f.map(f=>`<div class="f" data-f="${f[0]}"><label>${f[1]}${f[3]?" *":""}</label>${inp(f)}</div>`).join("")}${k=="leads"?`<div id="lossbox" class="sec" style="display:none;border:2px solid var(--bad)"><h3 style="color:var(--bad)">تسجيل خسارة</h3><div class="f"><label>سبب الخسارة *</label><select id="lb_r"><option value=""></option>${SCH.leads.f.find(f=>f[0]=="loss")[4].map(x=>`<option>${x}</option>`).join("")}</select></div><div class="f"><label>تفاصيل (اختياري): وش قال العميل؟ وين راح؟</label><textarea id="lb_n" rows="2"></textarea></div><div class="bar"><button class="btn d" id="lb_ok">تأكيد الخسارة</button><button class="btn g" id="lb_x">تراجع</button></div></div>`:""}
 <div id="er" class="err"></div><div class="bar" id="mainbar"><button class="btn" id="sv">حفظ</button><button class="btn g" id="cl">إلغاء</button>${k=="leads"&&r.result!="مغلق"?'<button class="btn d" id="lossb" style="background:transparent;color:var(--bad);border:1px solid var(--bad)">✕ تسجيل خسارة</button>':""}${k=="leads"&&r.result=="مغلق"?'<button class="btn g" id="reopen">↺ إعادة فتح</button>':""}${id?'<button class="btn d" id="dl">حذف</button>':""}</div>`;
 d.showModal();$("#cl").onclick=()=>d.close();
+// واتساب: الرابط يأخذ نص الرسالة الظاهر لحظة الضغط، والقائمة تتحدث مع تغيّر الخدمة أو الحالة
+const waCtx=()=>{if(k=="clients")return{l:{service:r.service,owner:ME},c:r};const cur={...r};d.querySelectorAll("[data-k]").forEach(e=>cur[e.dataset.k]=e.value);return{l:cur,c:D.clients.find(x=>x.id==cur.client)}};
+d.onclick=e=>{const a=e.target.closest&&e.target.closest("a.wa");if(a&&$("#wa_x"))a.href=waLink(a.dataset.p,$("#wa_x").value.trim())};
+d.onchange=e=>{const kk=e.target.dataset&&e.target.dataset.k;if(k=="leads"&&["client","service","result","stage"].includes(kk)){const{l,c}=waCtx();$("#wabox").innerHTML=waBox(l,c,tplMatch(l))}
+if(e.target.id=="wa_t"){const{l,c}=waCtx(),t=tplMatch(l)[e.target.value];$("#wa_x").value=t?tplFill(t.text,l,c):""}};
 if(k=="leads"){const chSel=d.querySelector('[data-k="channel"]'),resSel=d.querySelector('[data-k="result"]'),show=(x,on)=>{const w=d.querySelector(`[data-f="${x}"]`);if(w)w.style.display=on?"":"none"};
 const tg=()=>{const v=NO_ARRIVAL.includes(chSel.value);["arrived","reply","rt_manual"].forEach(x=>show(x,!v));const c=resSel.value=="مغلق";show("loss",c);show("loss_note",c)};chSel.onchange=tg;resSel.onchange=tg;tg();
 const box=$("#lossbox"),mb=$("#mainbar");
@@ -251,6 +263,9 @@ const srow=(x,can)=>`<div class="srow" style="display:flex;gap:6px;align-items:c
 const exrow=(x,can)=>`<div class="exrow" style="border:1px solid var(--bd);border-radius:8px;padding:8px;margin-bottom:8px"><div class="bar" style="margin-bottom:6px"><input class="exl" placeholder="الاسم (مثل: رمضان، اليوم الوطني)" value="${esc(x.label||"")}" ${can?"":"disabled"}><select class="ext" ${can?"":"disabled"}><option value="off" ${x.type!="hours"?"selected":""}>إجازة</option><option value="hours" ${x.type=="hours"?"selected":""}>ساعات خاصة</option></select>${can?'<button class="btn g exrm" title="حذف">✕</button>':""}</div>
 <div class="bar" style="margin-bottom:6px"><label class="hint">من</label><input type="date" class="exf" value="${esc(x.from||"")}" ${can?"":"disabled"}><label class="hint">إلى</label><input type="date" class="exto" value="${esc(x.to||"")}" ${can?"":"disabled"}></div>
 <div class="exh" style="${x.type=="hours"?"":"display:none"}"><div class="shl">${(x.shifts||[{s:"",e:""}]).map(y=>srow(y,can)).join("")}</div>${can?'<button class="btn g sadd" style="padding:3px 10px;font-size:13px">+ فترة</button>':""}</div></div>`;
+const tplrow=(x,can)=>{const ds=can?"":"disabled";return`<div class="tplrow" style="border:1px solid var(--bd);border-radius:8px;padding:8px;margin-bottom:8px"><div class="bar" style="margin-bottom:6px"><input class="tpn" placeholder="اسم الرسالة (مثل: ترحيب، تذكير بالدفع)" value="${esc(x.name||"")}" ${ds} style="flex:1">${can?'<button class="btn g tprm" title="حذف">✕</button>':""}</div>
+<div class="bar" style="margin-bottom:6px"><select class="tps" ${ds}><option value="">كل الخدمات</option>${SV.map(s=>`<option ${s==x.svc?"selected":""}>${s}</option>`).join("")}</select><select class="tpst" ${ds}>${ST_OPTS().map(([v,l])=>`<option value="${v}" ${v==(x.st||"")?"selected":""}>${l}</option>`).join("")}</select></div>
+<textarea class="tpx" rows="3" placeholder="مثال: هلا {الاسم}، معك {الموظف} من رمال X بخصوص {الخدمة}..." ${ds} style="width:100%">${esc(x.text||"")}</textarea></div>`};
 const readShifts=el=>[...el.querySelectorAll(":scope > .shl > .srow, :scope .shl > .srow")].map(r=>({s:r.querySelector(".ss").value,e:r.querySelector(".se").value})).filter(x=>x.s||x.e);
 function settings(m){const can=ROLE!="staff";
 m.innerHTML=`<div class="sec" style="max-width:560px"><h3>ساعات العمل لحساب زمن الاستجابة</h3>
@@ -265,6 +280,8 @@ ${DAYS.map((n,i)=>`<div class="dayrow" data-day="${i}" style="display:flex;gap:8
 <div class="sec" style="max-width:560px"><h3>استثناءات بالتاريخ</h3><p class="hint">إجازات رسمية، أو فترات بساعات مختلفة مثل رمضان. تتقدم على الجدول الأسبوعي في التواريخ المحددة. "ساعات خاصة" تنطبق على أيام الدوام فقط.</p>
 <div id="s_ex">${(SET.ex||[]).map(x=>exrow(x,can)).join("")}</div>${can?'<button class="btn g" id="s_exadd">+ استثناء</button>':""}
 </div>
+<div class="sec" style="max-width:560px"><h3>رسائل واتساب الجاهزة</h3><p class="hint">لكل رسالة حددي الخدمة والحالة اللي تظهر لها. عند فتح استفسار تظهر الرسائل المناسبة له (الأدق أولاً) ويقدر الموظف يعدّلها قبل الإرسال.<br>تقدرين تكتبين داخل النص: <b>{الاسم}</b> اسم العميل · <b>{الخدمة}</b> · <b>{الموظف}</b> اسم الموظف المسؤول · <b>{الاستفسار}</b></p>
+<div id="s_tpl">${(Array.isArray(SET.tpl)?SET.tpl:[]).map(x=>tplrow(x,can)).join("")}</div>${can?'<button class="btn g" id="s_tpladd">+ رسالة</button>':""}</div>
 <div class="sec" style="max-width:560px"><h3>الموظفون</h3><p class="hint">الاسم يظهر في كل النظام بدل الإيميل. الإيميل لازم يطابق إيميل دخول الموظف.</p>
 <div id="s_team">${(TEAM().length?TEAM():[{name:"",email:""}]).map(x=>trow(x,can)).join("")}${TEAM().length?"":`<p class="hint">ابدأ بنفسك: إيميلك هو ${esc(ME)}</p>`}</div>
 ${can?'<button class="btn g" id="s_add">+ موظف</button>':""}</div>
@@ -276,6 +293,8 @@ m.onclick=e=>{const b=e.target;
 if(b.classList.contains("sadd")){const l=b.parentElement.querySelector(".shl");l.querySelector(".off")?.remove();l.insertAdjacentHTML("beforeend",srow({s:"",e:""},true));l.lastElementChild.querySelector(".ss").focus()}
 if(b.classList.contains("srm")){const l=b.closest(".shl");b.closest(".srow").remove();if(!l.children.length&&l.closest(".dayrow"))l.innerHTML='<span class="hint off">إجازة</span>'}
 if(b.classList.contains("exrm"))b.closest(".exrow").remove();
+if(b.classList.contains("tprm")&&confirm("حذف هذه الرسالة؟"))b.closest(".tplrow").remove();
+if(b.id=="s_tpladd"){$("#s_tpl").insertAdjacentHTML("beforeend",tplrow({},true));$("#s_tpl").lastElementChild.querySelector(".tpn").focus()}
 if(b.id=="s_exadd"){$("#s_ex").insertAdjacentHTML("beforeend",exrow({type:"off"},true));$("#s_ex").lastElementChild.querySelector(".exl").focus()}};
 m.onchange=e=>{if(e.target.id=="s_effm")$("#s_effw").style.display=e.target.value=="from"?"":"none";if(e.target.classList.contains("ext"))e.target.closest(".exrow").querySelector(".exh").style.display=e.target.value=="hours"?"":"none"};
 $("#s_sv").onclick=async()=>{const n={id:"settings",mode:$("#s_mode").value,sched:{}},eff=$("#s_effm").value=="all"?"0000-01-01":($("#s_eff").value||today());
@@ -298,6 +317,8 @@ n.team=[...m.querySelectorAll("#s_team .trow")].map(r=>({name:r.querySelector(".
 if(n.team.some(x=>!x.name||!x.email))return $("#s_er").textContent="كل موظف يحتاج اسم وإيميل";
 if(n.team.some(x=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email)))return $("#s_er").textContent="فيه إيميل غير صحيح";
 if(new Set(n.team.map(x=>x.email)).size!=n.team.length)return $("#s_er").textContent="فيه إيميل مكرر";
+n.tpl=[...m.querySelectorAll("#s_tpl .tplrow")].map(r=>({name:r.querySelector(".tpn").value.trim(),svc:r.querySelector(".tps").value,st:r.querySelector(".tpst").value,text:r.querySelector(".tpx").value.trim()})).filter(x=>x.name||x.text);
+if(n.tpl.some(x=>!x.text))return $("#s_er").textContent="كل رسالة واتساب تحتاج نص";
 const err=await sbSave("settings",n,VER.settings);if(err)return $("#s_er").textContent=err;SET={...SET,...n};$("#who").textContent=ME?"👤 "+nameOf(ME):"";$("#s_er").textContent="";setSt("تم حفظ الإعدادات")}}
 // ===== متابعات كل موظف =====
 let EMP=null;// null = الموظف الحالي، "" = الفريق كامل
