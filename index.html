@@ -40,6 +40,9 @@ tr.r{cursor:pointer}tr.r:hover{background:var(--ac2)}
 .sec h3{margin:0 0 8px;font-size:15px}
 .bk{display:flex;gap:6px;overflow-x:auto}
 .col{flex:1;min-width:130px;background:var(--bg);border-radius:8px;padding:8px}
+.col.lc{border-top:3px solid var(--bad)}.col.lc.z{opacity:.55}.col div.i.li{border-right:3px solid var(--bad)}
+.lsum{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.lsum span{background:var(--bg);border-radius:8px;padding:6px 10px;font-size:13px}.lsum b{color:var(--bad)}
+.sec h3 .hd{display:flex}.shd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.shd h3{margin:0}.shd select{width:auto}
 .col div.i{background:var(--card);border:1px solid var(--bd);border-radius:6px;padding:5px 8px;margin-top:5px;font-size:13px;cursor:pointer}
 dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx);width:min(560px,94vw);padding:16px;max-height:90vh;overflow:auto}
 dialog::backdrop{background:#0008}
@@ -96,6 +99,9 @@ const miss=(k,r)=>SCH[k].f.filter(f=>f[3]&&!r[f[0]]&&!(k=="leads"&&f[0]=="arrive
 const complete=(k,r)=>{const m=miss(k,r);return m.length?`<span class="bad">ناقص (${m.length})</span>`:`<span class="ok">مكتمل</span>`};
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const late=l=>l.result=="مفتوح"&&(!l.owner||!l.next||l.next<today());
+let LP="all";// فترة مسار الخسارات
+const lostAt=l=>l.lost_at||(l.arrived||"").slice(0,10)||l.created||"";
+const inLP=l=>{if(LP=="all")return true;const d=lostAt(l);if(!d)return false;const t=today();if(LP=="m")return d.slice(0,7)==t.slice(0,7);if(LP=="y")return d.slice(0,4)==t.slice(0,4);return (new Date(t)-new Date(d))/864e5<=90};
 const noReply=l=>l.result=="مفتوح"&&!isVisit(l)&&!l.reply&&!(l.rt_manual!==undefined&&l.rt_manual!=="");
 const waLink=p=>{const n=normP(p);return /^05\d{8}$/.test(n)?"https://wa.me/966"+n.slice(1):""};
 const waBtn=p=>{const u=waLink(p);return u?` <a class="btn" style="background:#1a7f4b;text-decoration:none;display:inline-block" href="${u}" target="_blank" rel="noopener">واتساب</a> <a class="btn g" style="text-decoration:none;display:inline-block" href="tel:${normP(p)}">اتصال</a>`:""};
@@ -131,9 +137,10 @@ let fv="";
 function view(){document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t==tab));const m=$("#m");
 if(tab=="dash")return dash(m);
 if(tab=="settings")return settings(m);
+if(tab=="mine")return mine(m);
 const k=tab,S=SCH[k];let rows=D[k].filter(r=>match(k,r));
-const views={leads:[["","الكل"],["open","المفتوحة"],["noreply","بلا رد بعد"],["noowner","بلا مسؤول"],["late","متأخرة/بلا متابعة"],["incomplete","ناقصة"]],bookings:[["","الكل"],["unpaid","غير مكتمل الدفع"],["audit","تحتاج تدقيق"],["incomplete","ناقصة"]],clients:[["","الكل"],["dup","مكرر محتمل"]],faq:[["","الكل"],["wait","بانتظار إجابة"],["done","المعتمدة"]]}[k];
-if(fv=="open")rows=rows.filter(r=>r.result=="مفتوح");if(fv=="noreply")rows=rows.filter(noReply);if(fv=="noowner")rows=rows.filter(r=>!r.owner);if(fv=="late")rows=rows.filter(late);if(fv=="incomplete")rows=rows.filter(r=>miss(k,r).length);
+const views={leads:[["","الكل"],["open","المفتوحة"],["noreply","بلا رد بعد"],["noowner","بلا مسؤول"],["late","متأخرة/بلا متابعة"],["lost","الخسارات"],["incomplete","ناقصة"]],bookings:[["","الكل"],["unpaid","غير مكتمل الدفع"],["audit","تحتاج تدقيق"],["incomplete","ناقصة"]],clients:[["","الكل"],["dup","مكرر محتمل"]],faq:[["","الكل"],["wait","بانتظار إجابة"],["done","المعتمدة"]]}[k];
+if(fv=="open")rows=rows.filter(r=>r.result=="مفتوح");if(fv=="lost")rows=rows.filter(r=>r.result=="مغلق").sort((a,b)=>lostAt(b).localeCompare(lostAt(a)));if(fv=="noreply")rows=rows.filter(noReply);if(fv=="noowner")rows=rows.filter(r=>!r.owner);if(fv=="late")rows=rows.filter(late);if(fv=="incomplete")rows=rows.filter(r=>miss(k,r).length);
 if(fv=="unpaid")rows=rows.filter(r=>rem(r)>0);if(fv=="audit")rows=rows.filter(r=>r.audit!="تم التدقيق");
 if(fv=="dup"){const c={};D.clients.forEach(x=>{const p=normP(x.phone);if(p)c[p]=(c[p]||0)+1});rows=rows.filter(r=>c[normP(r.phone)]>1)}
 if(fv=="wait")rows=rows.filter(r=>r.status!="تمت الإجابة");if(fv=="done")rows=rows.filter(r=>r.status=="تمت الإجابة");
@@ -145,14 +152,21 @@ function bars(o,c,ord){const e=Object.entries(o);if(!ord)e.sort((a,b)=>b[1]-a[1]
 function dash(m){const L=D.leads,B=D.bookings;const open=L.filter(l=>l.result=="مفتوح"),ms=L.map(mins).filter(x=>x!=null);const avg=ms.length?Math.round(ms.reduce((a,b)=>a+b,0)/ms.length):"—";
 const won=L.filter(l=>l.result=="حجز").length,lostN=L.filter(l=>l.result=="مغلق").length;
 const due=B.reduce((a,b)=>a+(+b.due||0),0),paid=B.reduce((a,b)=>a+(+b.paid||0),0);const inc=L.filter(r=>miss("leads",r).length).length+B.filter(r=>miss("bookings",r).length).length;
-const K=[["العملاء",D.clients.length,"clients",""],["استفسارات مفتوحة",open.length,"leads","open"],["بلا مسؤول",L.filter(l=>!l.owner).length,"leads","noowner"],["متابعات متأخرة",L.filter(late).length,"leads","late"],["بلا رد بعد",L.filter(noReply).length,"leads","noreply"],["متوسط أول رد"+(SET.mode=="work"?" (ساعات العمل)":""),fmtM(avg),"",""],["الحجوزات",B.length,"bookings",""],["المحصّل / المستحق",paid.toLocaleString("ar-SA")+" / "+due.toLocaleString("ar-SA"),"bookings","unpaid"],["معدل التحويل (من المحسومة)",won+lostN?Math.round(won/(won+lostN)*100)+"%":"—","leads",""],["سجلات ناقصة",inc,"leads","incomplete"]];
+const K=[["العملاء",D.clients.length,"clients",""],["استفسارات مفتوحة",open.length,"leads","open"],["بلا مسؤول",L.filter(l=>!l.owner).length,"leads","noowner"],["متابعات متأخرة",L.filter(late).length,"leads","late"],["بلا رد بعد",L.filter(noReply).length,"leads","noreply"],["متوسط أول رد"+(SET.mode=="work"?" (ساعات العمل)":""),fmtM(avg),"",""],["الحجوزات",B.length,"bookings",""],["المحصّل / المستحق",paid.toLocaleString("ar-SA")+" / "+due.toLocaleString("ar-SA"),"bookings","unpaid"],["الخسارات",lostN,"leads","lost"],["معدل التحويل (من المحسومة)",won+lostN?Math.round(won/(won+lostN)*100)+"%":"—","leads",""],["سجلات ناقصة",inc,"leads","incomplete"]];
 const mo={};L.map(l=>l.arrived||l.created||"").filter(Boolean).map(x=>x.slice(0,7)).sort().forEach(x=>mo[x]=(mo[x]||0)+1);const rev={};B.forEach(b=>{const s=b.space||"غير محدد";rev[s]=(rev[s]||0)+(+b.paid||0)});
-const lost={};L.filter(l=>l.result=="مغلق").forEach(l=>lost[l.loss||"غير محدد"]=(lost[l.loss||"غير محدد"]||0)+1);
+const LS=L.filter(l=>l.result=="مغلق"&&inLP(l)),WS=L.filter(l=>l.result=="حجز"&&inLP(l));
+const lost=cnt(LS,l=>l.loss),top=o=>{const e=Object.entries(o).sort((a,b)=>b[1]-a[1])[0];return e?`${esc(e[0])} (${e[1]})`:"—"};
+const lossH=`<div class="sec"><div class="shd"><h3>مسار الخسارات</h3><select id="lp">${[["all","كل الفترات"],["m","هذا الشهر"],["90","آخر 90 يوم"],["y","هذه السنة"]].map(o=>`<option value="${o[0]}" ${LP==o[0]?"selected":""}>${o[1]}</option>`).join("")}</select></div>
+<div class="lsum"><span>عدد الخسارات: <b>${LS.length}</b></span><span>نسبة الخسارة من المحسومة: <b>${LS.length+WS.length?Math.round(LS.length/(LS.length+WS.length)*100)+"%":"—"}</b></span><span>أكثر سبب: <b>${top(lost)}</b></span><span>أكثر مرحلة نخسر فيها: <b>${top(cnt(LS,l=>l.stage))}</b></span></div>
+<div class="bk">${STAGES.map(s=>{const a=LS.filter(l=>l.stage==s).sort((x,y)=>lostAt(y).localeCompare(lostAt(x)));return`<div class="col lc ${a.length?"":"z"}"><b>${s} (${a.length})</b>${a.map(l=>`<div class="i li" data-id="${l.id}">${esc(l.title)}<br><span class="hint">${esc(cname(l.client))} · ${esc(lostAt(l)||"")}</span><br><span class="tag bad">${esc(l.loss||"بدون سبب")}</span></div>`).join("")}</div>`}).join("")}</div>
+<div class="cg" style="margin:12px 0 0"><div class="sec"><h3>أسباب الخسارة</h3>${bars(lost,"var(--bad)")}</div><div class="sec"><h3>الخسارة حسب القناة</h3>${bars(cnt(LS,l=>l.channel),"var(--bad)")}</div><div class="sec"><h3>الخسارة حسب الخدمة</h3>${bars(cnt(LS,l=>l.service),"var(--bad)")}</div></div></div>`;
 m.innerHTML=`<div class="grid">${K.map(x=>`<div class="k" data-t="${x[2]}" data-v="${x[3]}"><b>${x[1]}</b><span>${x[0]}</span></div>`).join("")}</div>
 <div class="sec"><h3>مسار الفرص</h3><div class="bk">${STAGES.map(s=>`<div class="col"><b>${s} (${L.filter(l=>l.stage==s&&l.result=="مفتوح").length})</b>${L.filter(l=>l.stage==s&&l.result=="مفتوح").map(l=>`<div class="i" data-id="${l.id}">${esc(l.title)}<br><span class="hint">${esc(cname(l.client))}</span></div>`).join("")}</div>`).join("")}</div></div>
-<div class="cg"><div class="sec"><h3>الاستفسارات حسب القناة</h3>${bars(cnt(L,l=>l.channel))}</div><div class="sec"><h3>الاستفسارات حسب الخدمة</h3>${bars(cnt(L,l=>l.service),"#eda155")}</div><div class="sec"><h3>الاستفسارات حسب الشهر</h3>${bars(mo,"var(--warn)",1)}</div><div class="sec"><h3>حالة الدفع</h3>${bars(cnt(B,payOf),"var(--ok)")}</div><div class="sec"><h3>المحصّل حسب الخدمة</h3>${bars(rev,"var(--ac)")}</div><div class="sec"><h3>أسباب الخسارة</h3>${bars(lost,"var(--bad)")}</div></div>
+${lossH}
+<div class="cg"><div class="sec"><h3>الاستفسارات حسب القناة</h3>${bars(cnt(L,l=>l.channel))}</div><div class="sec"><h3>الاستفسارات حسب الخدمة</h3>${bars(cnt(L,l=>l.service),"#eda155")}</div><div class="sec"><h3>الاستفسارات حسب الشهر</h3>${bars(mo,"var(--warn)",1)}</div><div class="sec"><h3>حالة الدفع</h3>${bars(cnt(B,payOf),"var(--ok)")}</div><div class="sec"><h3>المحصّل حسب الخدمة</h3>${bars(rev,"var(--ac)")}</div></div>
 <div class="sec"><h3>المتابعات اليوم</h3>${table("leads",L.filter(l=>l.result=="مفتوح"&&l.next&&l.next<=today()))}</div>
 <p class="hint">المؤشرات محسوبة من البيانات المسجلة فقط؛ راجع السجلات الناقصة قبل الاعتماد على معدل التحويل أو زمن الاستجابة.</p>`;
+$("#lp").onchange=e=>{LP=e.target.value;view()};
 m.querySelectorAll(".k").forEach(c=>c.onclick=()=>{if(c.dataset.t){tab=c.dataset.t;fv=c.dataset.v;view()}});
 m.querySelectorAll(".i").forEach(c=>c.onclick=()=>edit("leads",c.dataset.id));m.querySelectorAll("tr.r").forEach(tr=>tr.onclick=()=>edit(tr.dataset.k,tr.dataset.id))}
 function edit(k,id){const S=SCH[k];const r=id?{...D[k].find(x=>x.id==id)}:{id:uid()};if(!id){if(k=="leads"){r.arrived=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);r.result="مفتوح";r.stage="استفسار";r.owner=ME;r.created=today()}if(k=="clients"){r.status="جديد"}if(k=="faq")r.status="غير معروف"}
@@ -187,7 +201,7 @@ if(n.rt_manual!==""&&n.rt_manual!==undefined&&(isNaN(+n.rt_manual)||+n.rt_manual
 if(n.reply&&n.arrived&&n.reply<n.arrived)e.push("وقت أول رد لا يمكن أن يسبق وقت الوصول");
 if(!n.created)n.created=(n.arrived||today()).slice(0,10);
 if(n.result=="حجز"&&STAGES.indexOf(n.stage)<STAGES.indexOf("حجز"))n.stage="حجز";// النتيجة "حجز" تعني أن المرحلة وصلت للحجز على الأقل
-if(n.result!="مغلق")n.loss="";}
+if(n.result!="مغلق"){n.loss="";n.lost_at=""}else if(!n.lost_at)n.lost_at=today();}
 if(k=="bookings"){const due=+n.due,paid=+n.paid;
 if(n.due!==""&&(isNaN(due)||due<0))e.push("المبلغ المستحق يجب أن يكون رقماً موجباً");
 if(n.paid!==""&&(isNaN(paid)||paid<0))e.push("المحصّل يجب أن يكون رقماً موجباً");
@@ -209,7 +223,28 @@ m.innerHTML=`<div class="sec" style="max-width:560px"><h3>ساعات العمل 
 if(!can)return;$("#s_sv").onclick=async()=>{const n={id:"settings",mode:$("#s_mode").value,start:$("#s_start").value,end:$("#s_end").value,days:[...m.querySelectorAll("[data-day]")].filter(x=>x.checked).map(x=>+x.dataset.day)};
 if(n.mode=="work"){if(!n.days.length)return $("#s_er").textContent="اختر يوم عمل واحداً على الأقل";if(!n.start||!n.end||n.end<=n.start)return $("#s_er").textContent="نهاية الدوام يجب أن تكون بعد بدايته"}
 const err=await sbSave("settings",n,VER.settings);if(err)return $("#s_er").textContent=err;SET={...SET,...n};$("#s_er").textContent="";setSt("تم حفظ الإعدادات")}}
-function boot(){$("#nav").innerHTML=[["dash","اللوحة"],...Object.keys(SCH).map(k=>[k,SCH[k].t]),["settings","الإعدادات"]].map(x=>`<button data-t="${x[0]}">${x[1]}</button>`).join("");
+// ===== متابعات كل موظف =====
+let EMP=null;// null = الموظف الحالي، "" = الفريق كامل
+const ownOf=l=>(l.owner||"").trim();
+function empStats(ls){const open=ls.filter(l=>l.result=="مفتوح"),t=today(),ms=ls.map(mins).filter(x=>x!=null),won=ls.filter(l=>l.result=="حجز").length,lost=ls.filter(l=>l.result=="مغلق").length;
+return{open:open.length,over:open.filter(l=>l.next&&l.next<t).length,tod:open.filter(l=>l.next==t).length,nonext:open.filter(l=>!l.next).length,norep:ls.filter(noReply).length,avg:ms.length?Math.round(ms.reduce((a,b)=>a+b,0)/ms.length):null,won,lost,conv:won+lost?Math.round(won/(won+lost)*100)+"%":"—"}}
+function mine(m){const emp=EMP===null?ME:EMP,list=owners();const t=today();
+const sel=`<select id="emp"><option value="" ${emp===""?"selected":""}>الفريق كامل</option>${list.map(o=>`<option value="${esc(o)}" ${o==emp?"selected":""}>${esc(o)}${o==ME?" (أنا)":""}</option>`).join("")}${!D.leads.some(l=>!ownOf(l)&&l.result=="مفتوح")?"":`<option value="__none" ${emp=="__none"?"selected":""}>بلا مسؤول</option>`}</select>`;
+let body="";
+if(emp===""){const rows=list.map(o=>[o,empStats(D.leads.filter(l=>ownOf(l)==o))]);
+body=`<div class="tw"><table><tr><th>الموظف</th><th>مفتوحة</th><th>متأخرة</th><th>اليوم</th><th>بلا موعد</th><th>بلا رد</th><th>متوسط أول رد</th><th>محجوزة</th><th>خسارات</th><th>التحويل</th></tr>${rows.map(([o,s])=>`<tr class="r emp" data-o="${esc(o)}"><td><b>${esc(o)}</b></td><td>${s.open}</td><td class="${s.over?"bad":""}">${s.over}</td><td class="${s.tod?"warn":""}">${s.tod}</td><td class="${s.nonext?"bad":""}">${s.nonext}</td><td class="${s.norep?"bad":""}">${s.norep}</td><td>${fmtM(s.avg)}</td><td class="ok">${s.won}</td><td>${s.lost}</td><td>${s.conv}</td></tr>`).join("")||`<tr><td colspan="10" class="hint">لا يوجد موظفون مسجلون على استفسارات بعد</td></tr>`}</table></div><p class="hint">اضغط على اسم الموظف لعرض قائمته.</p>`}
+else{const ls=D.leads.filter(l=>emp=="__none"?!ownOf(l):ownOf(l)==emp),open=ls.filter(l=>l.result=="مفتوح"),s=empStats(ls);
+const byNext=(a,b)=>(a.next||"").localeCompare(b.next||"");
+const G=[["متأخرة",open.filter(l=>l.next&&l.next<t).sort(byNext),"var(--bad)"],["اليوم",open.filter(l=>l.next==t),"var(--warn)"],["بلا رد بعد",ls.filter(noReply),"var(--bad)"],["بلا موعد متابعة",open.filter(l=>!l.next),"var(--bad)"],["القادمة",open.filter(l=>l.next&&l.next>t).sort(byNext),"var(--ac)"]];
+const K=[["مفتوحة",s.open],["متأخرة",s.over],["اليوم",s.tod],["بلا رد",s.norep],["متوسط أول رد",fmtM(s.avg)],["محجوزة",s.won],["خسارات",s.lost],["التحويل",s.conv]];
+body=`<div class="grid">${K.map(x=>`<div class="k" style="cursor:default"><b>${x[1]}</b><span>${x[0]}</span></div>`).join("")}</div>
+${G.map(([h,a,c])=>`<div class="sec" style="border-right:4px solid ${c}"><h3>${h} (${a.length})</h3>${a.length?table("leads",a):'<span class="hint">لا يوجد ✓</span>'}</div>`).join("")}
+<div class="sec"><h3>آخر المحسومة</h3>${table("leads",ls.filter(l=>l.result!="مفتوح").sort((a,b)=>(lostAt(b)||"").localeCompare(lostAt(a)||"")).slice(0,10))}</div>`}
+m.innerHTML=`<div class="bar"><b>متابعات الموظفين</b>${sel}${emp&&emp!=="__none"?`<button class="btn" id="addm">+ استفسار جديد</button>`:""}</div>${body}`;
+$("#emp").onchange=e=>{EMP=e.target.value;view()};if($("#addm"))$("#addm").onclick=()=>{edit("leads");const o=$('#dlg [data-k="owner"]');if(o)o.value=emp};
+m.querySelectorAll("tr.emp").forEach(tr=>tr.onclick=()=>{EMP=tr.dataset.o;view()});
+m.querySelectorAll("tr.r[data-id]").forEach(tr=>tr.onclick=()=>edit(tr.dataset.k,tr.dataset.id))}
+function boot(){$("#nav").innerHTML=[["dash","اللوحة"],["mine","متابعاتي"],...Object.keys(SCH).map(k=>[k,SCH[k].t]),["settings","الإعدادات"]].map(x=>`<button data-t="${x[0]}">${x[1]}</button>`).join("");
 $("#nav").onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;fv="";view()}};
 $("#gs").oninput=e=>{q=e.target.value;if(q&&tab=="dash")tab="clients";view()};view()}
 boot();
