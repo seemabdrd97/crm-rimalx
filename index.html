@@ -57,7 +57,7 @@ dialog::backdrop{background:#0008}
 </head>
 <body>
 <header>
- <div class="top"><h1>CRM رمال <i>X</i></h1><input id="gs" placeholder="بحث سريع: اسم، جوال، بريد، استفسار..."><span id="st" class="hint"></span><button class="btn g" id="out" style="display:none;color:#fff;border-color:#734f96" onclick="sb.auth.signOut().then(()=>location.reload())">خروج</button></div>
+ <div class="top"><h1>CRM رمال <i>X</i></h1><input id="gs" placeholder="بحث سريع: اسم، جوال، بريد، استفسار..."><span id="st" class="hint"></span><span id="who" style="color:#eda155;font-size:13px"></span><button class="btn g" id="out" style="display:none;color:#fff;border-color:#734f96" onclick="sb.auth.signOut().then(()=>location.reload())">خروج</button></div>
  <nav id="nav"></nav>
 </header>
 <div id="login" style="display:none"><div class="lb"><h2>CRM رمال <i>X</i></h2><p class="hint">سجّل الدخول للوصول إلى البيانات</p><input id="le" type="email" placeholder="البريد الإلكتروني" autocomplete="username" dir="ltr"><input id="lp" type="password" placeholder="كلمة المرور" autocomplete="current-password" dir="ltr" onkeydown="if(event.key==='Enter')doLogin()"><div id="lerr" class="err"></div><button class="btn" onclick="doLogin()" style="width:100%">دخول</button></div></div>
@@ -106,7 +106,10 @@ const noReply=l=>l.result=="مفتوح"&&!isVisit(l)&&!l.reply&&!(l.rt_manual!==
 const waLink=p=>{const n=normP(p);return /^05\d{8}$/.test(n)?"https://wa.me/966"+n.slice(1):""};
 const waBtn=p=>{const u=waLink(p);return u?` <a class="btn" style="background:#1a7f4b;text-decoration:none;display:inline-block" href="${u}" target="_blank" rel="noopener">واتساب</a> <a class="btn g" style="text-decoration:none;display:inline-block" href="tel:${normP(p)}">اتصال</a>`:""};
 const payOf=b=>{const due=+b.due||0,paid=+b.paid||0;return paid<=0?"غير مدفوع":paid>=due?"مدفوع":"جزئي"};
-const owners=()=>[...new Set(D.leads.map(l=>(l.owner||"").trim()).concat(ME).filter(Boolean))].sort();
+// قائمة الموظفين (الاسم + الإيميل) تُدار من تبويب الإعدادات
+const TEAM=()=>Array.isArray(SET.team)?SET.team.filter(x=>x&&x.email):[];
+const nameOf=e=>{if(!e)return"";const s=String(e).trim(),t=TEAM().find(x=>x.email.toLowerCase()==s.toLowerCase());return t&&t.name?t.name:s.split("@")[0]};
+const owners=()=>[...new Set(TEAM().map(x=>x.email).concat(D.leads.map(l=>(l.owner||"").trim())).concat(ME).filter(Boolean))].sort((a,b)=>nameOf(a).localeCompare(nameOf(b),"ar"));
 function setSt(t){$("#st").textContent=t}
 const SB_URL="https://itpkuoqhfxrsoladukhb.supabase.co",SB_KEY="sb_publishable_Z-hWJCZ2Hg0WMlMwYBlyyQ_0XOOyoiQ";
 let sb=null;
@@ -123,12 +126,12 @@ VER[n.id]=data.updated_at;setSt("تم الحفظ");return ""}
 // حذف ناعم: السجل يبقى في قاعدة البيانات مع علامة الحذف ويمكن استرجاعه
 async function sbDel(k,r,base){const n={...r,deleted_at:new Date().toISOString(),deleted_by:ME};const err=await sbSave(k,n,base);setSt(err?err:"تم الحذف");return err}
 async function pull(){let rows=[],from=0;for(;;){const{data,error}=await sb.from("records").select("id,kind,data,updated_at").order("id").range(from,from+999);if(error){setSt("تعذّر التحميل");return}rows=rows.concat(data);if(data.length<1000)break;from+=1000}
-const N={clients:[],leads:[],bookings:[],faq:[]};VER={};rows.forEach(r=>{VER[r.id]=r.updated_at;if(r.kind=="settings"&&r.id=="settings"){SET={...SET,...r.data};return}if(N[r.kind]&&!(r.data&&r.data.deleted_at))N[r.kind].push({...r.data,id:r.id})});D=N;if(!$("#dlg").open)view()}
+const N={clients:[],leads:[],bookings:[],faq:[]};VER={};rows.forEach(r=>{VER[r.id]=r.updated_at;if(r.kind=="settings"&&r.id=="settings"){SET={...SET,...r.data};return}if(N[r.kind]&&!(r.data&&r.data.deleted_at))N[r.kind].push({...r.data,id:r.id})});D=N;$("#who").textContent=ME?"👤 "+nameOf(ME):"";if(!$("#dlg").open)view()}
 function showLogin(m){$("#login").style.display="flex";$("#lerr").textContent=m||""}
 async function doLogin(){$("#lerr").textContent="";const{error}=await sb.auth.signInWithPassword({email:$("#le").value.trim(),password:$("#lp").value});if(error)return showLogin("البريد أو كلمة المرور غير صحيحة");start()}
 async function start(){const{data:u}=await sb.auth.getUser();ME=(u&&u.user&&u.user.email)||"";
 try{const{data:s,error:se}=await sb.from("staff").select("role").eq("email",ME).maybeSingle();ROLE=se?"admin":(s&&s.role)||"staff"}catch(_){ROLE="admin"}/* بدون جدول staff يُسمح للجميع بالإعدادات */$("#login").style.display="none";$("#out").style.display="";setSt("متصل");await pull();sb.channel("rec").on("postgres_changes",{event:"*",schema:"public",table:"records"},()=>pull()).subscribe();setInterval(pull,30000)}
-function cell(k,f,r){const v=r[f[0]];if(f[2]=="calc")return `<span class="tag">${esc(payOf(r))}</span>`;if(f[2]=="ref")return esc(cname(v));if(f[2]=="num")return v?Number(v).toLocaleString("ar-SA"):"";if(f[2]=="dt"&&v)return esc(v.replace("T"," "));if(f[2]=="sel"&&v)return `<span class="tag">${esc(v)}</span>`;return esc(v)}
+function cell(k,f,r){const v=r[f[0]];if(f[2]=="owner")return esc(nameOf(v));if(f[2]=="calc")return `<span class="tag">${esc(payOf(r))}</span>`;if(f[2]=="ref")return esc(cname(v));if(f[2]=="num")return v?Number(v).toLocaleString("ar-SA"):"";if(f[2]=="dt"&&v)return esc(v.replace("T"," "));if(f[2]=="sel"&&v)return `<span class="tag">${esc(v)}</span>`;return esc(v)}
 function extra(k,r){if(k=="clients")return`<td>${D.leads.filter(l=>l.client==r.id).length} / ${D.bookings.filter(b=>b.client==r.id).length}</td>`;if(k=="leads"){const m=mins(r);return`<td>${isVisit(r)?'<span class="hint">زيارة</span>':fmtM(m)}</td><td>${complete(k,r)}</td>`}if(k=="bookings")return`<td>${hrs(r)}</td><td class="${rem(r)>0?"warn":"ok"}">${rem(r).toLocaleString("ar-SA")}</td><td>${complete(k,r)}</td>`;return""}
 const EH={clients:"<th>استفسارات / حجوزات</th>",leads:"<th>زمن أول رد</th><th>اكتمال</th>",bookings:"<th>الساعات</th><th>المتبقي</th><th>اكتمال</th>",faq:""};
 function match(k,r){const s=q.trim().toLowerCase();if(!s)return true;const n=normP(s);const hay=Object.values(r).join(" ").toLowerCase()+" "+(r.client?cname(r.client).toLowerCase():"");return hay.includes(s)||(n.length>=5&&normP(r.phone||"").includes(n))}
@@ -158,7 +161,7 @@ const LS=L.filter(l=>l.result=="مغلق"&&inLP(l)),WS=L.filter(l=>l.result=="ح
 const lost=cnt(LS,l=>l.loss),top=o=>{const e=Object.entries(o).sort((a,b)=>b[1]-a[1])[0];return e?`${esc(e[0])} (${e[1]})`:"—"};
 const lossH=`<div class="sec"><div class="shd"><h3>مسار الخسارات</h3><select id="lp">${[["all","كل الفترات"],["m","هذا الشهر"],["90","آخر 90 يوم"],["y","هذه السنة"]].map(o=>`<option value="${o[0]}" ${LP==o[0]?"selected":""}>${o[1]}</option>`).join("")}</select></div>
 <div class="lsum"><span>عدد الخسارات: <b>${LS.length}</b></span><span>نسبة الخسارة من المحسومة: <b>${LS.length+WS.length?Math.round(LS.length/(LS.length+WS.length)*100)+"%":"—"}</b></span><span>أكثر سبب: <b>${top(lost)}</b></span><span>أكثر مرحلة نخسر فيها: <b>${top(cnt(LS,l=>l.stage))}</b></span></div>
-<div class="bk">${STAGES.map(s=>{const a=LS.filter(l=>l.stage==s).sort((x,y)=>lostAt(y).localeCompare(lostAt(x)));return`<div class="col lc ${a.length?"":"z"}"><b>${s} (${a.length})</b>${a.map(l=>`<div class="i li" data-id="${l.id}" title="${esc(l.loss_note||"")}">${esc(l.title)}<br><span class="hint">${esc(cname(l.client))} · ${esc(lostAt(l)||"")}</span><br><span class="tag bad">${esc(l.loss||"بدون سبب")}</span>${l.loss_note?`<div class="hint" style="margin-top:3px;white-space:normal">${esc(l.loss_note.length>60?l.loss_note.slice(0,60)+"…":l.loss_note)}</div>`:""}${l.lost_by||l.owner?`<div class="hint">بواسطة: ${esc((l.lost_by||l.owner).split("@")[0])}</div>`:""}</div>`).join("")}</div>`}).join("")}</div>
+<div class="bk">${STAGES.map(s=>{const a=LS.filter(l=>l.stage==s).sort((x,y)=>lostAt(y).localeCompare(lostAt(x)));return`<div class="col lc ${a.length?"":"z"}"><b>${s} (${a.length})</b>${a.map(l=>`<div class="i li" data-id="${l.id}" title="${esc(l.loss_note||"")}">${esc(l.title)}<br><span class="hint">${esc(cname(l.client))} · ${esc(lostAt(l)||"")}</span><br><span class="tag bad">${esc(l.loss||"بدون سبب")}</span>${l.loss_note?`<div class="hint" style="margin-top:3px;white-space:normal">${esc(l.loss_note.length>60?l.loss_note.slice(0,60)+"…":l.loss_note)}</div>`:""}${l.lost_by||l.owner?`<div class="hint">بواسطة: ${esc(nameOf(l.lost_by||l.owner))}</div>`:""}</div>`).join("")}</div>`}).join("")}</div>
 <div class="cg" style="margin:12px 0 0"><div class="sec"><h3>أسباب الخسارة</h3>${bars(lost,"var(--bad)")}</div><div class="sec"><h3>الخسارة حسب القناة</h3>${bars(cnt(LS,l=>l.channel),"var(--bad)")}</div><div class="sec"><h3>الخسارة حسب الخدمة</h3>${bars(cnt(LS,l=>l.service),"var(--bad)")}</div></div></div>`;
 m.innerHTML=`<div class="grid">${K.map(x=>`<div class="k" data-t="${x[2]}" data-v="${x[3]}"><b>${x[1]}</b><span>${x[0]}</span></div>`).join("")}</div>
 <div class="sec"><h3>مسار الفرص</h3><div class="bk">${STAGES.map(s=>`<div class="col"><b>${s} (${L.filter(l=>l.stage==s&&l.result=="مفتوح").length})</b>${L.filter(l=>l.stage==s&&l.result=="مفتوح").map(l=>`<div class="i" data-id="${l.id}">${esc(l.title)}<br><span class="hint">${esc(cname(l.client))}</span></div>`).join("")}</div>`).join("")}</div></div>
@@ -174,7 +177,8 @@ const d=$("#dlg");const inp=f=>{const[key,l,t,req,o]=f,v=r[key]??"";const a=`dat
 if(t=="sel")return`<select ${a}><option value=""></option>${o.map(x=>`<option ${x==v?"selected":""}>${x}</option>`).join("")}</select>`;
 if(t=="ref")return`<select ${a}><option value=""></option>${D.clients.map(c=>`<option value="${c.id}" ${c.id==v?"selected":""}>${esc(c.name)} ${esc(c.phone||"")}</option>`).join("")}</select>`;
 if(t=="area")return`<textarea rows="3" ${a}>${esc(v)}</textarea>`;
-if(t=="owner")return`<input ${a} list="ownl" value="${esc(v)}" placeholder="اختر من القائمة"><datalist id="ownl">${owners().map(o=>`<option value="${esc(o)}">`).join("")}</datalist>`;
+if(t=="owner"){if(TEAM().length){const T=TEAM();return`<select ${a}><option value=""></option>${T.map(x=>`<option value="${esc(x.email)}" ${x.email.toLowerCase()==String(v).toLowerCase()?"selected":""}>${esc(x.name||x.email)}</option>`).join("")}${v&&!T.some(x=>x.email.toLowerCase()==String(v).toLowerCase())?`<option value="${esc(v)}" selected>${esc(v)} (غير مسجّل)</option>`:""}</select>`}
+return`<input ${a} list="ownl" value="${esc(v)}" placeholder="اختر من القائمة"><datalist id="ownl">${owners().map(o=>`<option value="${esc(o)}">`).join("")}</datalist>`}
 if(t=="calc")return`<input value="${esc(payOf(r))}" disabled><span class="hint">تُحسب من المبلغ المستحق والمحصّل عند الحفظ</span>`;
 return`<input ${a} type="${t=="dt"?"datetime-local":t=="date"?"date":t=="num"?"number":"text"}" ${t=="phone"?'inputmode="tel"':""} value="${esc(v)}">`};
 let extraH="";
@@ -222,26 +226,38 @@ n.pay=payOf(n);}
 if(e.length){$("#er").innerHTML=e.join("<br>");return}
 busy(true);const err=await sbSave(k,n,base);busy(false);if(err){$("#er").innerHTML=esc(err);return}
 const i=D[k].findIndex(x=>x.id==n.id);if(i<0)D[k].push(n);else D[k][i]=n;d.close();view()}}
+const trow=(x,can)=>`<div class="bar trow"><input class="tn" placeholder="الاسم" value="${esc(x.name)}" ${can?"":"disabled"}><input class="te" placeholder="الإيميل" dir="ltr" value="${esc(x.email)}" ${can?"":"disabled"}>${can?'<button class="btn g trm" title="حذف">✕</button>':""}</div>`;
 function settings(m){const can=ROLE!="staff";
 m.innerHTML=`<div class="sec" style="max-width:560px"><h3>ساعات العمل لحساب زمن الاستجابة</h3>
 <div class="f"><label>طريقة الحساب</label><select id="s_mode" ${can?"":"disabled"}><option value="work" ${SET.mode=="work"?"selected":""}>ساعات العمل فقط (لا يُحسب الليل والإجازات)</option><option value="clock" ${SET.mode=="clock"?"selected":""}>الوقت الكامل (24 ساعة)</option></select></div>
 <div class="f"><label>أيام العمل</label><div style="display:flex;flex-wrap:wrap;gap:10px">${DAYS.map((n,i)=>`<label style="display:flex;gap:4px;align-items:center;color:var(--tx)"><input type="checkbox" style="width:auto" data-day="${i}" ${SET.days.includes(i)?"checked":""} ${can?"":"disabled"}>${n}</label>`).join("")}</div></div>
 <div class="bar"><div class="f" style="flex:1"><label>بداية الدوام</label><input type="time" id="s_start" value="${esc(SET.start)}" ${can?"":"disabled"}></div><div class="f" style="flex:1"><label>نهاية الدوام</label><input type="time" id="s_end" value="${esc(SET.end)}" ${can?"":"disabled"}></div></div>
 <p class="hint">مثال: استفسار وصل الخميس 4:30 م وتم الرد الأحد 9:30 ص = 60 دقيقة عمل (30 د الخميس + 30 د الأحد). ويمكن لأي استفسار إدخال زمن الرد يدوياً من نافذته.</p>
-<div id="s_er" class="err"></div>${can?'<button class="btn" id="s_sv">حفظ الإعدادات</button>':'<p class="hint">تعديل الإعدادات للمشرف فقط.</p>'}</div>`;
-if(!can)return;$("#s_sv").onclick=async()=>{const n={id:"settings",mode:$("#s_mode").value,start:$("#s_start").value,end:$("#s_end").value,days:[...m.querySelectorAll("[data-day]")].filter(x=>x.checked).map(x=>+x.dataset.day)};
+</div>
+<div class="sec" style="max-width:560px"><h3>الموظفون</h3><p class="hint">الاسم يظهر في كل النظام بدل الإيميل. الإيميل لازم يطابق إيميل دخول الموظف.</p>
+<div id="s_team">${(TEAM().length?TEAM():[{name:"",email:ME}]).map(x=>trow(x,can)).join("")}</div>
+${can?'<button class="btn g" id="s_add">+ موظف</button>':""}</div>
+<div class="sec" style="max-width:560px"><div id="s_er" class="err"></div>${can?'<button class="btn" id="s_sv">حفظ الإعدادات</button>':'<p class="hint">تعديل الإعدادات للمشرف فقط.</p>'}</div>`;
+if(!can)return;
+m.querySelector("#s_team").onclick=e=>{if(e.target.classList.contains("trm"))e.target.closest(".trow").remove()};
+$("#s_add").onclick=()=>{$("#s_team").insertAdjacentHTML("beforeend",trow({name:"",email:""},true));$("#s_team .trow:last-child input").focus()};
+$("#s_sv").onclick=async()=>{const n={id:"settings",mode:$("#s_mode").value,start:$("#s_start").value,end:$("#s_end").value,days:[...m.querySelectorAll("[data-day]")].filter(x=>x.checked).map(x=>+x.dataset.day)};
+n.team=[...m.querySelectorAll("#s_team .trow")].map(r=>({name:r.querySelector(".tn").value.trim(),email:r.querySelector(".te").value.trim().toLowerCase()})).filter(x=>x.name||x.email);
+if(n.team.some(x=>!x.name||!x.email))return $("#s_er").textContent="كل موظف يحتاج اسم وإيميل";
+if(n.team.some(x=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email)))return $("#s_er").textContent="فيه إيميل غير صحيح";
+if(new Set(n.team.map(x=>x.email)).size!=n.team.length)return $("#s_er").textContent="فيه إيميل مكرر";
 if(n.mode=="work"){if(!n.days.length)return $("#s_er").textContent="اختر يوم عمل واحداً على الأقل";if(!n.start||!n.end||n.end<=n.start)return $("#s_er").textContent="نهاية الدوام يجب أن تكون بعد بدايته"}
-const err=await sbSave("settings",n,VER.settings);if(err)return $("#s_er").textContent=err;SET={...SET,...n};$("#s_er").textContent="";setSt("تم حفظ الإعدادات")}}
+const err=await sbSave("settings",n,VER.settings);if(err)return $("#s_er").textContent=err;SET={...SET,...n};$("#who").textContent=ME?"👤 "+nameOf(ME):"";$("#s_er").textContent="";setSt("تم حفظ الإعدادات")}}
 // ===== متابعات كل موظف =====
 let EMP=null;// null = الموظف الحالي، "" = الفريق كامل
 const ownOf=l=>(l.owner||"").trim();
 function empStats(ls){const open=ls.filter(l=>l.result=="مفتوح"),t=today(),ms=ls.map(mins).filter(x=>x!=null),won=ls.filter(l=>l.result=="حجز").length,lost=ls.filter(l=>l.result=="مغلق").length;
 return{open:open.length,over:open.filter(l=>l.next&&l.next<t).length,tod:open.filter(l=>l.next==t).length,nonext:open.filter(l=>!l.next).length,norep:ls.filter(noReply).length,avg:ms.length?Math.round(ms.reduce((a,b)=>a+b,0)/ms.length):null,won,lost,conv:won+lost?Math.round(won/(won+lost)*100)+"%":"—"}}
 function mine(m){const emp=EMP===null?ME:EMP,list=owners();const t=today();
-const sel=`<select id="emp"><option value="" ${emp===""?"selected":""}>الفريق كامل</option>${list.map(o=>`<option value="${esc(o)}" ${o==emp?"selected":""}>${esc(o)}${o==ME?" (أنا)":""}</option>`).join("")}${!D.leads.some(l=>!ownOf(l)&&l.result=="مفتوح")?"":`<option value="__none" ${emp=="__none"?"selected":""}>بلا مسؤول</option>`}</select>`;
+const sel=`<select id="emp"><option value="" ${emp===""?"selected":""}>الفريق كامل</option>${list.map(o=>`<option value="${esc(o)}" ${o==emp?"selected":""}>${esc(nameOf(o))}${o==ME?" (أنا)":""}</option>`).join("")}${!D.leads.some(l=>!ownOf(l)&&l.result=="مفتوح")?"":`<option value="__none" ${emp=="__none"?"selected":""}>بلا مسؤول</option>`}</select>`;
 let body="";
 if(emp===""){const rows=list.map(o=>[o,empStats(D.leads.filter(l=>ownOf(l)==o))]);
-body=`<div class="tw"><table><tr><th>الموظف</th><th>مفتوحة</th><th>متأخرة</th><th>اليوم</th><th>بلا موعد</th><th>بلا رد</th><th>متوسط أول رد</th><th>محجوزة</th><th>خسارات</th><th>التحويل</th></tr>${rows.map(([o,s])=>`<tr class="r emp" data-o="${esc(o)}"><td><b>${esc(o)}</b></td><td>${s.open}</td><td class="${s.over?"bad":""}">${s.over}</td><td class="${s.tod?"warn":""}">${s.tod}</td><td class="${s.nonext?"bad":""}">${s.nonext}</td><td class="${s.norep?"bad":""}">${s.norep}</td><td>${fmtM(s.avg)}</td><td class="ok">${s.won}</td><td>${s.lost}</td><td>${s.conv}</td></tr>`).join("")||`<tr><td colspan="10" class="hint">لا يوجد موظفون مسجلون على استفسارات بعد</td></tr>`}</table></div><p class="hint">اضغط على اسم الموظف لعرض قائمته.</p>`}
+body=`<div class="tw"><table><tr><th>الموظف</th><th>مفتوحة</th><th>متأخرة</th><th>اليوم</th><th>بلا موعد</th><th>بلا رد</th><th>متوسط أول رد</th><th>محجوزة</th><th>خسارات</th><th>التحويل</th></tr>${rows.map(([o,s])=>`<tr class="r emp" data-o="${esc(o)}"><td><b>${esc(nameOf(o))}</b></td><td>${s.open}</td><td class="${s.over?"bad":""}">${s.over}</td><td class="${s.tod?"warn":""}">${s.tod}</td><td class="${s.nonext?"bad":""}">${s.nonext}</td><td class="${s.norep?"bad":""}">${s.norep}</td><td>${fmtM(s.avg)}</td><td class="ok">${s.won}</td><td>${s.lost}</td><td>${s.conv}</td></tr>`).join("")||`<tr><td colspan="10" class="hint">لا يوجد موظفون مسجلون على استفسارات بعد</td></tr>`}</table></div><p class="hint">اضغط على اسم الموظف لعرض قائمته.</p>`}
 else{const ls=D.leads.filter(l=>emp=="__none"?!ownOf(l):ownOf(l)==emp),open=ls.filter(l=>l.result=="مفتوح"),s=empStats(ls);
 const byNext=(a,b)=>(a.next||"").localeCompare(b.next||"");
 const G=[["متأخرة",open.filter(l=>l.next&&l.next<t).sort(byNext),"var(--bad)"],["اليوم",open.filter(l=>l.next==t),"var(--warn)"],["بلا رد بعد",ls.filter(noReply),"var(--bad)"],["بلا موعد متابعة",open.filter(l=>!l.next),"var(--bad)"],["القادمة",open.filter(l=>l.next&&l.next>t).sort(byNext),"var(--ac)"]];
