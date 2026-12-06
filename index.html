@@ -65,7 +65,7 @@ dialog::backdrop{background:#0008}
 <dialog id="dlg"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-const APP_VER="2026-12-06 (رسائل واتساب)";
+const APP_VER="2026-12-06 (رسائل واتساب للكل)";
 const STAGES=["استفسار","تأهيل","عرض","متابعة","حجز","دفع","تجربة","تجديد"];
 const CH=["الجوال","واتساب","زيارة","موقع","إنستغرام","تيك توك","سناب شات","إحالة"];
 const SV=["مساحة عمل مشتركة","قاعة الابتكار","كبسولة","مكاتب إدارية","مكاتب افتراضية","برامج مشاريع التخرج","استشارة","احتضان","أخرى"];
@@ -281,11 +281,18 @@ ${DAYS.map((n,i)=>`<div class="dayrow" data-day="${i}" style="display:flex;gap:8
 <div id="s_ex">${(SET.ex||[]).map(x=>exrow(x,can)).join("")}</div>${can?'<button class="btn g" id="s_exadd">+ استثناء</button>':""}
 </div>
 <div class="sec" style="max-width:560px"><h3>رسائل واتساب الجاهزة</h3><p class="hint">لكل رسالة حددي الخدمة والحالة اللي تظهر لها. عند فتح استفسار تظهر الرسائل المناسبة له (الأدق أولاً) ويقدر الموظف يعدّلها قبل الإرسال.<br>تقدرين تكتبين داخل النص: <b>{الاسم}</b> اسم العميل · <b>{الخدمة}</b> · <b>{الموظف}</b> اسم الموظف المسؤول · <b>{الاستفسار}</b></p>
-<div id="s_tpl">${(Array.isArray(SET.tpl)?SET.tpl:[]).map(x=>tplrow(x,can)).join("")}</div>${can?'<button class="btn g" id="s_tpladd">+ رسالة</button>':""}</div>
+<div id="s_tpl">${(Array.isArray(SET.tpl)?SET.tpl:[]).map(x=>tplrow(x,true)).join("")}</div><div class="bar"><button class="btn g" id="s_tpladd">+ رسالة</button><button class="btn" id="s_tplsv">حفظ الرسائل</button></div><div id="s_tpler" class="err"></div><p class="hint">كل الموظفين يقدرون يضيفون ويعدّلون الرسائل.</p></div>
 <div class="sec" style="max-width:560px"><h3>الموظفون</h3><p class="hint">الاسم يظهر في كل النظام بدل الإيميل. الإيميل لازم يطابق إيميل دخول الموظف.</p>
 <div id="s_team">${(TEAM().length?TEAM():[{name:"",email:""}]).map(x=>trow(x,can)).join("")}${TEAM().length?"":`<p class="hint">ابدأ بنفسك: إيميلك هو ${esc(ME)}</p>`}</div>
 ${can?'<button class="btn g" id="s_add">+ موظف</button>':""}</div>
 <div class="sec" style="max-width:560px"><div id="s_er" class="err"></div>${can?'<button class="btn" id="s_sv">حفظ الإعدادات</button>':'<p class="hint">تعديل الإعدادات للمشرف فقط.</p>'}<p class="hint" style="margin-top:10px">نسخة النظام: ${APP_VER}</p></div>`;
+// رسائل واتساب: متاحة لكل الموظفين ولها زر حفظ خاص
+const tplClick=b=>{if(b.classList.contains("tprm")&&confirm("حذف هذه الرسالة؟"))b.closest(".tplrow").remove();
+if(b.id=="s_tpladd"){$("#s_tpl").insertAdjacentHTML("beforeend",tplrow({},true));$("#s_tpl").lastElementChild.querySelector(".tpn").focus()}};
+const readTpl=()=>[...m.querySelectorAll("#s_tpl .tplrow")].map(r=>({name:r.querySelector(".tpn").value.trim(),svc:r.querySelector(".tps").value,st:r.querySelector(".tpst").value,text:r.querySelector(".tpx").value.trim()})).filter(x=>x.name||x.text);
+$("#s_tplsv").onclick=async()=>{const t=readTpl();if(t.some(x=>!x.text))return $("#s_tpler").textContent="كل رسالة تحتاج نص";
+const b=$("#s_tplsv");b.disabled=true;const err=await sbSave("settings",{...SET,id:"settings",tpl:t},VER.settings);b.disabled=false;if(err)return $("#s_tpler").textContent=err;SET.tpl=t;$("#s_tpler").textContent="";setSt("تم حفظ الرسائل")};
+m.onclick=e=>tplClick(e.target);
 if(!can)return;
 m.querySelector("#s_team").onclick=e=>{if(e.target.classList.contains("trm"))e.target.closest(".trow").remove()};
 $("#s_add").onclick=()=>{$("#s_team").insertAdjacentHTML("beforeend",trow({name:"",email:""},true));$("#s_team .trow:last-child input").focus()};
@@ -293,8 +300,7 @@ m.onclick=e=>{const b=e.target;
 if(b.classList.contains("sadd")){const l=b.parentElement.querySelector(".shl");l.querySelector(".off")?.remove();l.insertAdjacentHTML("beforeend",srow({s:"",e:""},true));l.lastElementChild.querySelector(".ss").focus()}
 if(b.classList.contains("srm")){const l=b.closest(".shl");b.closest(".srow").remove();if(!l.children.length&&l.closest(".dayrow"))l.innerHTML='<span class="hint off">إجازة</span>'}
 if(b.classList.contains("exrm"))b.closest(".exrow").remove();
-if(b.classList.contains("tprm")&&confirm("حذف هذه الرسالة؟"))b.closest(".tplrow").remove();
-if(b.id=="s_tpladd"){$("#s_tpl").insertAdjacentHTML("beforeend",tplrow({},true));$("#s_tpl").lastElementChild.querySelector(".tpn").focus()}
+tplClick(b);
 if(b.id=="s_exadd"){$("#s_ex").insertAdjacentHTML("beforeend",exrow({type:"off"},true));$("#s_ex").lastElementChild.querySelector(".exl").focus()}};
 m.onchange=e=>{if(e.target.id=="s_effm")$("#s_effw").style.display=e.target.value=="from"?"":"none";if(e.target.classList.contains("ext"))e.target.closest(".exrow").querySelector(".exh").style.display=e.target.value=="hours"?"":"none"};
 $("#s_sv").onclick=async()=>{const n={id:"settings",mode:$("#s_mode").value,sched:{}},eff=$("#s_effm").value=="all"?"0000-01-01":($("#s_eff").value||today());
@@ -317,7 +323,7 @@ n.team=[...m.querySelectorAll("#s_team .trow")].map(r=>({name:r.querySelector(".
 if(n.team.some(x=>!x.name||!x.email))return $("#s_er").textContent="كل موظف يحتاج اسم وإيميل";
 if(n.team.some(x=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email)))return $("#s_er").textContent="فيه إيميل غير صحيح";
 if(new Set(n.team.map(x=>x.email)).size!=n.team.length)return $("#s_er").textContent="فيه إيميل مكرر";
-n.tpl=[...m.querySelectorAll("#s_tpl .tplrow")].map(r=>({name:r.querySelector(".tpn").value.trim(),svc:r.querySelector(".tps").value,st:r.querySelector(".tpst").value,text:r.querySelector(".tpx").value.trim()})).filter(x=>x.name||x.text);
+n.tpl=readTpl();
 if(n.tpl.some(x=>!x.text))return $("#s_er").textContent="كل رسالة واتساب تحتاج نص";
 const err=await sbSave("settings",n,VER.settings);if(err)return $("#s_er").textContent=err;SET={...SET,...n};$("#who").textContent=ME?"👤 "+nameOf(ME):"";$("#s_er").textContent="";setSt("تم حفظ الإعدادات")}}
 // ===== متابعات كل موظف =====
