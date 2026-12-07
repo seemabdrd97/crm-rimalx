@@ -71,7 +71,7 @@ tr.picked{background:var(--ac2)}#selbar .bar{background:var(--card);border:1px s
 <dialog id="dlg"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-const APP_VER="2026-12-07 (ترتيب العملاء بتاريخ الإضافة)";
+const APP_VER="2026-12-07 (إضافة عميل من الاستفسار)";
 // تاريخ إضافة السجل؛ السجلات القديمة بدونه تأخذ آخر تعديل كبديل
 const addedAt=r=>r.added_at||VER[r.id]||"";
 // مراحل البيع فقط (قبل القرار). القرار نفسه في "النتيجة": مفتوح / حجز / مغلق. وما بعد البيع (الدفع) في الحجوزات
@@ -236,7 +236,8 @@ const d=$("#dlg");const inp=f=>{const[key,l,t,req,o0,oth]=f,v=r[key]??"";const a
 if(t=="sel"){const o=typeof o0=="function"?o0():o0,cust=v!==""&&!o.includes(v),opt=o.map(x=>`<option ${x==v?"selected":""}>${esc(x)}</option>`).join("");
 if(!oth)return`<select ${a}><option value=""></option>${opt}${cust?`<option selected>${esc(v)}</option>`:""}</select>`;
 return`<select ${a}><option value=""></option>${opt}<option value="__other" ${cust?"selected":""}>أخرى…</option></select><input data-ko="${key}" placeholder="اكتب ${esc(l)} هنا" value="${cust?esc(v):""}" style="margin-top:6px;${cust?"":"display:none"}">`}
-if(t=="ref")return`<select ${a}><option value=""></option>${D.clients.map(c=>`<option value="${c.id}" ${c.id==v?"selected":""}>${esc(c.name)} ${esc(c.phone||"")}</option>`).join("")}</select>`;
+// خيار "عميل جديد" يفتح خانتي الاسم والجوال، والعميل يُنشأ مع حفظ السجل
+if(t=="ref")return`<select ${a}><option value=""></option><option value="__new">➕ عميل جديد…</option>${D.clients.map(c=>`<option value="${c.id}" ${c.id==v?"selected":""}>${esc(c.name)} ${esc(c.phone||"")}</option>`).join("")}</select><div id="nc_box" class="bar" style="margin-top:6px;display:none"><input id="nc_n" placeholder="اسم العميل الجديد"><input id="nc_p" placeholder="الجوال 05XXXXXXXX" dir="ltr" inputmode="tel"></div>`;
 if(t=="lref"){const ls=D.leads.filter(l=>l.result=="حجز"||l.id==v).sort((x,y)=>lDate(y).localeCompare(lDate(x)));return`<select ${a}><option value="">— بدون —</option>${ls.map(l=>`<option value="${esc(l.id)}" ${l.id==v?"selected":""}>${esc(l.title)} — ${esc(cname(l.client))} · ${esc(l.channel||"")} (${esc(lDate(l))})</option>`).join("")}</select><span class="hint">تظهر الاستفسارات التي نتيجتها "حجز".</span>`}
 if(t=="area")return`<textarea rows="3" ${a}>${esc(v)}</textarea>`;
 if(t=="owner"){if(TEAM().length){const T=TEAM();return`<select ${a}><option value=""></option>${T.map(x=>`<option value="${esc(x.email)}" ${x.email.toLowerCase()==String(v).toLowerCase()?"selected":""}>${esc(x.name||x.email)}</option>`).join("")}${v&&!T.some(x=>x.email.toLowerCase()==String(v).toLowerCase())?`<option value="${esc(v)}" selected>${esc(v)} (غير مسجّل)</option>`:""}</select>`}
@@ -256,6 +257,7 @@ const waCtx=()=>{if(k=="clients")return{l:{service:r.service,owner:ME},c:r};cons
 d.onclick=e=>{const a=e.target.closest&&e.target.closest("a.wa");if(a&&$("#wa_x"))a.href=waLink(a.dataset.p,$("#wa_x").value.trim())};
 if(k=="leads"){d.querySelectorAll(".lbk").forEach(x=>x.onclick=()=>{d.close();edit("bookings",x.dataset.bid)});if($("#mkb"))$("#mkb").onclick=()=>{d.close();bookFrom(r)}}
 d.onchange=e=>{const kk=e.target.dataset&&e.target.dataset.k;
+if(kk=="client"&&$("#nc_box")){const on=e.target.value=="__new";$("#nc_box").style.display=on?"":"none";if(on)$("#nc_n").focus()}
 if(kk){const ot=d.querySelector(`[data-ko="${kk}"]`);if(ot){const on=e.target.value=="__other";ot.style.display=on?"":"none";if(on)ot.focus()}}
 if(e.target.id=="lb_r"){$("#lb_o").style.display=e.target.value=="__other"?"":"none";if(e.target.value=="__other")$("#lb_o").focus()}if(k=="bookings"&&kk=="lead"&&e.target.value){const l=D.leads.find(x=>x.id==e.target.value),c=d.querySelector('[data-k="client"]');if(l&&l.client&&c)c.value=l.client}if(k=="leads"&&["client","service","result","stage"].includes(kk)){const{l,c}=waCtx();$("#wabox").innerHTML=waBox(l,c,tplMatch(l))}
 if(e.target.id=="wa_t"){const{l,c}=waCtx(),t=tplMatch(l)[e.target.value];$("#wa_x").value=t?tplFill(t.text,l,c):""}};
@@ -279,6 +281,8 @@ $("#sv").onclick=async()=>{const n=readForm(d,r);let e=[];
 d.querySelectorAll("[data-ko]").forEach(o=>{if(o.style.display!="none"&&o.offsetParent&&!o.value.trim())e.push("اكتب القيمة في خانة "+(S.f.find(f=>f[0]==o.dataset.ko)||[,""])[1]+" (أخرى)")});
 if(k=="clients"){n.phone=normP(n.phone);if(!n.phone&&!n.email)e.push("أدخل الجوال أو البريد");if(n.phone&&!/^05\d{8}$/.test(n.phone))e.push("صيغة الجوال يجب أن تكون 05XXXXXXXX");
 const du=D.clients.find(c=>c.id!=n.id&&((n.phone&&normP(c.phone)==n.phone)||(n.email&&c.email&&c.email.toLowerCase()==n.email.toLowerCase())));if(du)e.push("العميل موجود مسبقاً: "+du.name+" — اربط الاستفسار به بدل إنشاء عميل جديد")}
+let nc=null;if(n.client=="__new"){const nm=$("#nc_n").value.trim(),ph=normP($("#nc_p").value);if(!nm)e.push("اكتب اسم العميل الجديد");if(!ph)e.push("أدخل جوال العميل الجديد");else if(!/^05\d{8}$/.test(ph))e.push("صيغة جوال العميل الجديد يجب أن تكون 05XXXXXXXX");else{const du=D.clients.find(c=>normP(c.phone)==ph);if(du)e.push("هذا الجوال مسجّل للعميل: "+esc(du.name)+" — اختره من القائمة")}
+nc={id:uid(),name:nm,phone:ph,status:"جديد",source:n.channel||"",service:n.service||n.space||""};n.client=nc.id}
 if(k=="leads"&&n.result=="مغلق"&&!n.loss)e.push("سبب الخسارة إلزامي عند الإغلاق بدون حجز");
 if(k=="leads"&&n.result!="حجز"&&D.bookings.some(b=>b.lead==n.id))e.push("هذا الاستفسار مرتبط بحجز، لذا يجب أن تبقى نتيجته \"حجز\". احذف الحجز أو فك ربطه أولاً.");
 if(k=="bookings"&&n.lead){const l=D.leads.find(x=>x.id==n.lead);if(l&&n.client&&l.client&&l.client!=n.client)e.push("الاستفسار المرتبط يخص عميلاً آخر: "+cname(l.client))}
@@ -302,6 +306,7 @@ n.pay=payOf(n);}
 if(k=="bookings"&&n.paid==="")n.paid="0";
 {const ms=miss(k,n);if(ms.length)e.unshift("خانات إلزامية فارغة: "+ms.map(x=>x.replace(/ \(.*\)/,"")).join("، "))}
 if(e.length){$("#er").innerHTML=e.join("<br>");return}
+if(nc){busy(true);const ce=await sbSave("clients",nc,null);busy(false);if(ce){$("#er").innerHTML=esc(ce);return}D.clients.push(nc);const cs=d.querySelector('[data-k="client"]');cs.insertAdjacentHTML("beforeend",`<option value="${esc(nc.id)}">${esc(nc.name)} ${esc(nc.phone)}</option>`);cs.value=nc.id;$("#nc_box").style.display="none"}// لو تعذّر حفظ السجل بعدها، العميل يبقى مختاراً ولا يتكرر
 busy(true);const err=await sbSave(k,n,base);busy(false);if(err){$("#er").innerHTML=esc(err);return}
 const i=D[k].findIndex(x=>x.id==n.id);if(i<0)D[k].push(n);else D[k][i]=n;d.close();view();
 if(k=="leads"&&n.result=="حجز"&&r.result!="حجز"&&!D.bookings.some(b=>b.lead==n.id))bookFrom(n)}}
