@@ -19,6 +19,8 @@ h1{font-size:19px;margin:0;font-weight:600;color:#fff}h1 i{color:#eda155;font-st
 nav{display:flex;gap:6px;margin-top:8px;overflow-x:auto}
 nav button{border:1px solid #734f96;background:transparent;color:#e8e2ed;padding:6px 14px;border-radius:20px;cursor:pointer;white-space:nowrap;font:inherit}
 nav button.on{background:#eda155;color:#2e203c;border-color:#eda155;font-weight:600}
+#sub{max-width:1200px;margin:10px auto 0;padding:0 14px;display:flex;gap:4px;border-bottom:1px solid #734f9655;overflow-x:auto}#sub:empty{display:none}
+#sub button{background:none;border:0;border-bottom:3px solid transparent;color:#b9adc6;padding:8px 14px;cursor:pointer;font:inherit;white-space:nowrap;margin-bottom:-1px}#sub button.on{color:#eda155;border-bottom-color:#eda155;font-weight:600}
 main{padding:14px;max-width:1200px;margin:auto}
 input,select,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:7px 10px;width:100%}
 .btn{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:7px 14px;cursor:pointer;font:inherit;white-space:nowrap}
@@ -32,6 +34,8 @@ th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--bd);white-
 th{color:var(--mut);font-weight:600;font-size:13px;background:var(--ac2)}
 tr.r{cursor:pointer}tr.r:hover{background:var(--ac2)}
 .tag{padding:2px 9px;border-radius:12px;background:var(--ac2);font-size:12px}
+.qa-c{white-space:nowrap}.qa{display:inline-block;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:6px;padding:3px 9px;font:inherit;font-size:12px;cursor:pointer;text-decoration:none;margin-inline-end:4px}.qa:hover{border-color:var(--ac);background:var(--ac2)}.qa-r{border-color:var(--ok);color:var(--ok)}
+.qa-m{position:fixed;z-index:60;width:170px;background:var(--card);border:1px solid var(--bd);border-radius:8px;box-shadow:0 8px 24px #0005;padding:4px;display:flex;flex-direction:column}.qa-o{display:flex;justify-content:space-between;gap:8px;background:none;border:0;color:var(--tx);padding:8px 10px;font:inherit;font-size:13px;cursor:pointer;border-radius:6px}.qa-o:hover{background:var(--ac2)}
 .bad{color:var(--bad)}.ok{color:var(--ok)}.warn{color:var(--warn)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
 .k{background:var(--card);border:1px solid var(--bd);border-top:3px solid #eda155;border-radius:10px;padding:12px;cursor:pointer}
@@ -44,6 +48,7 @@ tr.r{cursor:pointer}tr.r:hover{background:var(--ac2)}
 .lsum{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.lsum span{background:var(--bg);border-radius:8px;padding:6px 10px;font-size:13px}.lsum b{color:var(--bad)}
 .sec h3 .hd{display:flex}.shd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.shd h3{margin:0}.shd select{width:auto}
 .col div.i{background:var(--card);border:1px solid var(--bd);border-radius:6px;padding:5px 8px;margin-top:5px;font-size:13px;cursor:pointer}
+dialog.wide{width:min(760px,96vw)}.fs h4{margin:6px 0 8px;font-size:13px;color:var(--ac);border-bottom:1px solid var(--bd);padding-bottom:5px}.fg{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.fg .w2{grid-column:1/-1}@media(max-width:560px){.fg{grid-template-columns:1fr}}.fx{margin:2px 0 10px}.fx summary{cursor:pointer;color:var(--mut);font-size:13px;margin-bottom:8px}
 dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx);width:min(560px,94vw);padding:16px;max-height:90vh;overflow:auto}
 dialog::backdrop{background:#0008}
 .f{margin-bottom:9px}.f label{display:block;font-size:13px;color:var(--mut)}
@@ -67,11 +72,12 @@ tr.picked{background:var(--ac2)}#selbar .bar{background:var(--card);border:1px s
  <nav id="nav"></nav>
 </header>
 <div id="login" style="display:none"><div class="lb"><h2>CRM رمال <i>X</i></h2><p class="hint">سجّل الدخول للوصول إلى البيانات</p><input id="le" type="email" placeholder="البريد الإلكتروني" autocomplete="username" dir="ltr"><input id="lp" type="password" placeholder="كلمة المرور" autocomplete="current-password" dir="ltr" onkeydown="if(event.key==='Enter')doLogin()"><div id="lerr" class="err"></div><button class="btn" onclick="doLogin()" style="width:100%">دخول</button></div></div>
+<div id="sub"></div>
 <main id="m"></main>
 <dialog id="dlg"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-const APP_VER="2026-12-07 (إضافة عميل من الاستفسار)";
+const APP_VER="2026-12-07 (جدول استفسارات مختصر)";
 // تاريخ إضافة السجل؛ السجلات القديمة بدونه تأخذ آخر تعديل كبديل
 const addedAt=r=>r.added_at||VER[r.id]||"";
 // مراحل البيع فقط (قبل القرار). القرار نفسه في "النتيجة": مفتوح / حجز / مغلق. وما بعد البيع (الدفع) في الحجوزات
@@ -91,11 +97,11 @@ const DAYS=["الأحد","الاثنين","الثلاثاء","الأربعاء",
 const SET0={days:[0,1,2,3,4],start:"09:00",end:"17:00"};let SET={...SET0},ROLE="";
 const SCH={
 clients:{t:"العملاء",f:[["name","الاسم","text",1],["phone","الجوال (05XXXXXXXX)","phone"],["email","البريد","text"],["source","المصدر","sel",0,CHs,"o"],["status","حالة العميل","sel",1,["جديد","نشط","سابق"]],["service","الخدمة المهتم بها","sel",1,SVs,"o"],["notes","ملاحظات","area"]]},
-leads:{t:"الاستفسارات والفرص",f:[["title","الاستفسار","text",1],["client","العميل","ref",1,"clients"],["channel","القناة","sel",1,CHs,"o"],["service","الخدمة","sel",1,SVs,"o"],["arrived","وقت الوصول","dt",1],["reply","وقت أول رد","dt"],["stage","المرحلة","sel",1,STAGES],["result","النتيجة","sel",1,["مفتوح","حجز","مغلق"]],["owner","مسؤول المتابعة","owner",1],["next","المتابعة القادمة","date"],["loss","سبب الخسارة","sel",0,LOSSs,"o"],["loss_note","تفاصيل الخسارة","area"],["rt_manual","زمن الرد يدوياً بالدقائق (اختياري، يتجاوز الحساب التلقائي)","num"]]},
+leads:{t:"الاستفسارات والفرص",f:[["title","الاستفسار","text"],["client","العميل","ref",1,"clients"],["channel","القناة","sel",1,CHs,"o"],["service","الخدمة","sel",1,SVs,"o"],["arrived","وقت الوصول","dt",1],["reply","وقت أول رد","dt"],["stage","المرحلة","sel",1,STAGES],["result","النتيجة","sel",1,["مفتوح","حجز","مغلق"]],["owner","مسؤول المتابعة","owner",1],["next","المتابعة القادمة","date"],["loss","سبب الخسارة","sel",0,LOSSs,"o"],["loss_note","تفاصيل الخسارة","area"],["rt_manual","زمن الرد اليدوي بالدقائق (يتجاوز الحساب التلقائي)","num"]]},
 bookings:{t:"الحجوزات والمدفوعات",f:[["title","المعرّف","text",1],["client","العميل","ref",1,"clients"],["space","المساحة/النوع","sel",1,SVs,"o"],["start","البداية","dt",1],["end","النهاية","dt",1],["due","المبلغ المستحق","num",1],["paid","المحصّل","num",1],["pay","حالة الدفع (تلقائي)","calc"],["due_date","تاريخ الاستحقاق","date"],["audit","حالة التدقيق","sel",0,["بانتظار","تم التدقيق"]],["lead","الاستفسار المرتبط (مصدر الحجز)","lref"]]},
 faq:{t:"أسئلة الموظفين والإجابات",f:[["title","السؤال","text",1],["ctx","التفاصيل والسياق","area"],["cat","التصنيف","sel",1,["أسعار","مساحات","سياسات","دفع"],"o"],["status","الحالة","sel",1,["غير معروف","قيد المراجعة","تمت الإجابة"]],["ans","الإجابة المعتمدة","area"],["by","معتمد من","text"],["adate","تاريخ الاعتماد","date"]]}
 };
-let D={clients:[],leads:[],bookings:[],faq:[]},tab="dash",q="",ME="",VER={};
+let D={clients:[],leads:[],bookings:[],faq:[]},tab="mine",q="",ME="",VER={};
 const $=s=>document.querySelector(s),uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,10)),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const normP=p=>{let d=String(p||"").replace(/\D/g,"");if(d.startsWith("00966"))d="0"+d.slice(5);else if(d.startsWith("966"))d="0"+d.slice(3);else if(d.length==9&&d[0]=="5")d="0"+d;return d};
 const cname=id=>(D.clients.find(c=>c.id==id)||{}).name||"—";
@@ -171,13 +177,16 @@ async function doLogin(){$("#lerr").textContent="";const{error}=await sb.auth.si
 async function start(){const{data:u}=await sb.auth.getUser();ME=((u&&u.user&&u.user.email)||"").toLowerCase();
 try{const{data:s,error:se}=await sb.from("staff").select("role").eq("email",ME).maybeSingle();ROLE=se?"staff":(s&&s.role)||"staff"}catch(_){ROLE="staff"}/* عند أي خطأ: صلاحية موظف عادي، ولا تُعطى صلاحية المشرف إلا من جدول staff */$("#login").style.display="none";$("#out").style.display="";setSt("متصل");await pull();sb.channel("rec").on("postgres_changes",{event:"*",schema:"public",table:"records"},schedPull).subscribe();setInterval(pull,120000)}// التحديث الفوري يأتي من Supabase، والتحميل الدوري احتياط كل دقيقتين
 function cell(k,f,r){const v=k=="leads"&&f[0]=="stage"?stageOf(r):r[f[0]];if(k=="clients"&&f[0]=="phone"&&!normP(v))return`<span class="warn">⚠ بدون جوال</span>`;if(f[2]=="owner")return esc(nameOf(v));if(f[2]=="calc")return `<span class="tag">${esc(payOf(r))}</span>`;if(f[2]=="ref")return esc(cname(v));if(f[2]=="num")return v?Number(v).toLocaleString("ar-SA"):"";if(f[2]=="dt"&&v)return esc(v.replace("T"," "));if(f[2]=="sel"&&v)return `<span class="tag">${esc(v)}</span>`;return esc(v)}
-function extra(k,r){if(k=="clients")return`<td>${D.leads.filter(l=>l.client==r.id).length} / ${D.bookings.filter(b=>b.client==r.id).length}</td><td class="hint">${esc(addedAt(r).slice(0,10))}</td>`;if(k=="leads"){const m=mins(r);return`<td>${isVisit(r)?'<span class="hint">زيارة</span>':fmtM(m)}</td><td>${complete(k,r)}</td>`}if(k=="bookings")return`<td>${hrs(r)}</td><td class="${rem(r)>0?"warn":"ok"}">${rem(r).toLocaleString("ar-SA")}</td><td>${r.audit=="تم التدقيق"?'<span class="ok">✓ مدقق</span>':'<span class="hint">بانتظار</span>'}</td><td>${complete(k,r)}</td>`;return""}
-const EH={clients:"<th>استفسارات / حجوزات</th><th>تاريخ الإضافة</th>",leads:"<th>زمن أول رد</th><th>اكتمال</th>",bookings:"<th>الساعات</th><th>المتبقي</th><th>التدقيق</th><th>اكتمال</th>",faq:""};
+function extra(k,r){if(k=="clients")return`<td>${D.leads.filter(l=>l.client==r.id).length} / ${D.bookings.filter(b=>b.client==r.id).length}</td><td class="hint">${esc(addedAt(r).slice(0,10))}</td>`;if(k=="leads"){const m=mins(r);return`<td>${isVisit(r)?'<span class="hint">زيارة</span>':fmtM(m)}</td><td>${complete(k,r)}</td>${qa(r)}`}if(k=="bookings")return`<td>${hrs(r)}</td><td class="${rem(r)>0?"warn":"ok"}">${rem(r).toLocaleString("ar-SA")}</td><td>${r.audit=="تم التدقيق"?'<span class="ok">✓ مدقق</span>':'<span class="hint">بانتظار</span>'}</td><td>${complete(k,r)}</td>`;return""}
+const EH={clients:"<th>استفسارات / حجوزات</th><th>تاريخ الإضافة</th>",leads:"<th>زمن أول رد</th><th>اكتمال</th><th>إجراءات سريعة</th>",bookings:"<th>الساعات</th><th>المتبقي</th><th>التدقيق</th><th>اكتمال</th>",faq:""};
 function match(k,r){const s=q.trim().toLowerCase();if(!s)return true;const n=normP(s);const hay=Object.values(r).join(" ").toLowerCase()+" "+(r.client?cname(r.client).toLowerCase():"");return hay.includes(s)||(n.length>=5&&normP(r.phone||"").includes(n))}
 // sel = جدول بخانات تحديد (الحجوزات): تحديد الكل، وShift للتحديد من-إلى
-function table(k,rows,sel){const S=SCH[k];const cols=S.f.slice(0,k=="clients"?6:8);return`<div class="tw"><table><tr>${sel?`<th style="width:30px"><input type="checkbox" id="selall" title="تحديد الكل" style="width:auto"></th>`:""}${cols.map(f=>`<th>${f[1].replace(/ \(.*\)/,"")}</th>`).join("")}${EH[k]}</tr>${rows.map((r,i)=>`<tr class="r${sel&&SELB.has(r.id)?" picked":""}" data-k="${k}" data-id="${esc(r.id)}">${sel?`<td><input type="checkbox" class="rsel" data-i="${i}" style="width:auto" ${SELB.has(r.id)?"checked":""}></td>`:""}${cols.map(f=>`<td>${cell(k,f,r)}</td>`).join("")}${extra(k,r)}</tr>`).join("")||`<tr><td colspan="12" class="hint">لا توجد سجلات</td></tr>`}</table></div>`}
+function table(k,rows,sel){const S=SCH[k];const cols=S.f.slice(0,k=="clients"?6:8).filter(f=>!(k=="leads"&&(f[0]=="arrived"||f[0]=="reply")));/* وقت الوصول ووقت الرد يظهران داخل نافذة الاستفسار فقط */return`<div class="tw"><table><tr>${sel?`<th style="width:30px"><input type="checkbox" id="selall" title="تحديد الكل" style="width:auto"></th>`:""}${cols.map(f=>`<th>${f[1].replace(/ \(.*\)/,"")}</th>`).join("")}${EH[k]}</tr>${rows.map((r,i)=>`<tr class="r${sel&&SELB.has(r.id)?" picked":""}" data-k="${k}" data-id="${esc(r.id)}">${sel?`<td><input type="checkbox" class="rsel" data-i="${i}" style="width:auto" ${SELB.has(r.id)?"checked":""}></td>`:""}${cols.map(f=>`<td>${cell(k,f,r)}</td>`).join("")}${extra(k,r)}</tr>`).join("")||`<tr><td colspan="12" class="hint">لا توجد سجلات</td></tr>`}</table></div>`}
 let fv="",fsp="",fcat="",SELB=new Set();// fcat = فلتر فئة الاهتمام في الحجوزات// SELB = الحجوزات المحددة// fsp = فلتر المساحة/النوع في الحجوزات
-function view(){document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t==tab));const m=$("#m");
+// القائمة الرئيسية: 6 مجموعات، والمجموعة اللي فيها أكثر من صفحة تظهر صفحاتها كتبويبات فرعية
+const GROUPS=[["home","الرئيسية",[["mine","مهام اليوم"]]],["leads","الاستفسارات",[["leads"]]],["clients","العملاء",[["clients"]]],["bookings","الحجوزات",[["bookings"]]],["analytics","التحليلات",[["dash","المؤشرات"],["reports","التقارير"],["loyalty","الولاء"]]],["more","الإعدادات",[["settings","الإعدادات"],["import","الاستيراد"],["faq","أسئلة الموظفين"]]]];
+const grpOf=t=>GROUPS.find(g=>g[2].some(x=>x[0]==t))||GROUPS[0];
+function view(){const g=grpOf(tab);document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.g==g[0]));$("#sub").innerHTML=g[2].length>1?g[2].map(x=>`<button data-t="${x[0]}" class="${x[0]==tab?"on":""}">${x[1]}</button>`).join(""):"";const m=$("#m");
 m.onclick=null;m.onchange=null;
 if(tab=="dash")return dash(m);
 if(tab=="settings")return settings(m);
@@ -215,14 +224,12 @@ const lossH=`<div class="sec"><div class="shd"><h3>مسار الخسارات</h3
 <div class="lsum"><span>عدد الخسارات: <b>${LS.length}</b></span><span>نسبة الخسارة من المحسومة: <b>${LS.length+WS.length?Math.round(LS.length/(LS.length+WS.length)*100)+"%":"—"}</b></span><span>أكثر سبب: <b>${top(lost)}</b></span><span>أكثر مرحلة نخسر فيها: <b>${top(cnt(LS,stageOf))}</b></span></div>
 <div class="bk">${STAGES.map(s=>{const a=LS.filter(l=>stageOf(l)==s).sort((x,y)=>lostAt(y).localeCompare(lostAt(x)));return`<div class="col lc ${a.length?"":"z"}"><b>${s} (${a.length})</b>${a.map(l=>`<div class="i li" data-id="${l.id}" title="${esc(l.loss_note||"")}">${esc(l.title)}<br><span class="hint">${esc(cname(l.client))} · ${esc(lostAt(l)||"")}</span><br><span class="tag bad">${esc(l.loss||"بدون سبب")}</span>${l.loss_note?`<div class="hint" style="margin-top:3px;white-space:normal">${esc(l.loss_note.length>60?l.loss_note.slice(0,60)+"…":l.loss_note)}</div>`:""}${l.lost_by||l.owner?`<div class="hint">بواسطة: ${esc(nameOf(l.lost_by||l.owner))}</div>`:""}</div>`).join("")}</div>`}).join("")}</div>
 <div class="cg" style="margin:12px 0 0"><div class="sec"><h3>أسباب الخسارة</h3>${bars(lost,"var(--bad)")}</div><div class="sec"><h3>الخسارة حسب القناة</h3>${bars(cnt(LS,l=>l.channel),"var(--bad)")}</div><div class="sec"><h3>الخسارة حسب الخدمة</h3>${bars(cnt(LS,l=>l.service),"var(--bad)")}</div></div></div>`;
-m.innerHTML=`${bkNag()}<div class="grid">${K.map(x=>`<div class="k" data-t="${x[2]}" data-v="${x[3]}"><b>${x[1]}</b><span>${x[0]}</span></div>`).join("")}</div>
+m.innerHTML=`<div class="grid">${K.map(x=>`<div class="k" data-t="${x[2]}" data-v="${x[3]}"><b>${x[1]}</b><span>${x[0]}</span></div>`).join("")}</div>
 ${segH()}
 <div class="sec"><h3>مسار الفرص</h3><div class="bk">${STAGES.map(s=>`<div class="col"><b>${s} (${L.filter(l=>stageOf(l)==s&&l.result=="مفتوح").length})</b>${L.filter(l=>stageOf(l)==s&&l.result=="مفتوح").map(l=>`<div class="i" data-id="${l.id}">${esc(l.title)}<br><span class="hint">${esc(cname(l.client))}</span></div>`).join("")}</div>`).join("")}</div></div>
 ${lossH}
 <div class="cg"><div class="sec"><h3>الاستفسارات حسب القناة</h3>${bars(cnt(L,l=>l.channel))}</div><div class="sec"><h3>الاستفسارات حسب الخدمة</h3>${bars(cnt(L,l=>l.service),"#eda155")}</div><div class="sec"><h3>الاستفسارات حسب الشهر</h3>${bars(mo,"var(--warn)",1)}</div><div class="sec"><h3>حالة الدفع</h3>${bars(cnt(B,payOf),"var(--ok)")}</div><div class="sec"><h3>المحصّل حسب الخدمة</h3>${bars(rev,"var(--ac)")}</div><div class="sec"><h3>المحصّل حسب القناة</h3>${bars(revCh,"var(--ok)")}<span class="hint">من الحجوزات المرتبطة باستفسار</span></div></div>
-<div class="sec"><h3>المتابعات اليوم</h3>${table("leads",L.filter(l=>l.result=="مفتوح"&&l.next&&l.next<=today()))}</div>
 <p class="hint">المؤشرات محسوبة من البيانات المسجلة فقط؛ راجع السجلات الناقصة قبل الاعتماد على معدل التحويل أو زمن الاستجابة.</p>`;
-if($("#go_bk"))$("#go_bk").onclick=()=>{tab="settings";view();setTimeout(()=>$("#bu_x")?.scrollIntoView({block:"center"}),50)};
 $("#lp").onchange=e=>{LP=e.target.value;view()};
 m.querySelectorAll(".k").forEach(c=>c.onclick=()=>{if(c.dataset.t){tab=c.dataset.t;fv=c.dataset.v;view()}});
 // الشريحة تفتح قائمتها في الولاء (الفئة + نوع الشريحة)
@@ -230,6 +237,12 @@ m.querySelectorAll(".seg").forEach(c=>c.onclick=e=>{e.preventDefault();const l=e
 m.querySelectorAll(".i").forEach(c=>c.onclick=()=>edit("leads",c.dataset.id));m.querySelectorAll("tr.r").forEach(tr=>tr.onclick=()=>edit(tr.dataset.k,tr.dataset.id))}
 // يقرأ قيم النافذة؛ "أخرى…" تُستبدل بالنص المكتوب
 const readForm=(d,base)=>{const n={...base};d.querySelectorAll("[data-k]").forEach(e=>n[e.dataset.k]=e.value.trim());d.querySelectorAll("[data-ko]").forEach(e=>{if(n[e.dataset.ko]=="__other")n[e.dataset.ko]=e.value.trim()});return n};
+// ترتيب نافذة التعديل: مجموعات بعمودين، والخانات المتقدمة مطوية تحت "تفاصيل إضافية" (المجموعة التي تبدأ بـ +)
+const LAYOUT={leads:[["العميل والاستفسار",["client","title"]],["تفاصيل الاستفسار",["channel","service","arrived","reply"]],["المتابعة",["stage","result","owner","next","loss","loss_note"]],["+تفاصيل إضافية",["rt_manual"]]]};
+const WIDE=new Set(["client","title","loss_note"]);
+function formH(k,S,inp){const fh=f=>`<div class="f${WIDE.has(f[0])||f[2]=="area"?" w2":""}" data-f="${f[0]}"><label>${f[1]}${f[3]?" *":""}</label>${inp(f)}</div>`,L=LAYOUT[k];if(!L)return S.f.map(fh).join("");
+const by=Object.fromEntries(S.f.map(f=>[f[0],f])),used=new Set(L.flatMap(g=>g[1])),rest=S.f.filter(f=>!used.has(f[0]));
+return L.map(([h,ks])=>{const body=`<div class="fg">${ks.filter(x=>by[x]).map(x=>fh(by[x])).join("")}</div>`;return h[0]=="+"?`<details class="fx"><summary>${h.slice(1)}</summary>${body}</details>`:`<div class="fs"><h4>${h}</h4>${body}</div>`}).join("")+(rest.length?`<div class="fg">${rest.map(fh).join("")}</div>`:"")}
 function edit(k,id,pre){const S=SCH[k];const r=id?{...D[k].find(x=>x.id==id)}:{id:uid(),...(pre||{})};if(k=="leads"&&r.stage)r.stage=stageOf(r);if(!id){if(k=="leads"){r.arrived=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);r.result="مفتوح";r.stage="استفسار";r.owner=ME;r.created=today()}if(k=="clients"){r.status="جديد"}if(k=="faq")r.status="غير معروف"}
 const d=$("#dlg");const inp=f=>{const[key,l,t,req,o0,oth]=f,v=r[key]??"";const a=`data-k="${key}"`;
 // قائمة اختيار؛ "أخرى…" يفتح خانة كتابة وتنحفظ القيمة المكتوبة نفسها (مثل: لينكدإن)
@@ -249,8 +262,9 @@ if(k=="leads"){const bs=id?D.bookings.filter(b=>b.lead==id):[];extraH=`<div id="
 if(k=="bookings"&&pre&&pre.lead)extraH=`<p class="hint" style="margin-top:0">أصبحت نتيجة الاستفسار "حجز": سجّل تفاصيل الحجز هنا ليرتبط به، أو اضغط إلغاء لتسجيله لاحقاً.</p>`;
 if(k=="clients"&&id){const Ls=D.leads.filter(l=>l.client==id),Bs=D.bookings.filter(b=>b.client==id),pl={service:r.service,owner:ME};extraH=`<div id="wabox">${waBox(pl,r,tplMatch(pl))}</div><div class="sec"><h3>صفحة العميل</h3>استفسارات: ${Ls.length} · حجوزات: ${Bs.length} · إجمالي المحصّل: ${Bs.reduce((a,b)=>a+(+b.paid||0),0).toLocaleString("ar-SA")} · المتبقي: ${Math.max(0,Bs.reduce((a,b)=>a+rem(b),0)).toLocaleString("ar-SA")}<br><span class="hint">أول حجز: ${(Bs.map(b=>b.start).filter(Boolean).sort()[0]||"").slice(0,10)||"—"} · آخر حجز: ${Bs.map(b=>b.start).sort().pop()?.replace("T"," ")||"—"} · آخر استفسار: ${Ls.map(l=>l.arrived).sort().pop()?.replace("T"," ")||"—"}</span></div>`}
 if(k=="clients"&&!normP(r.phone))extraH=`<p class="warn" style="margin-top:0">⚠ هذا العميل بدون رقم جوال. رقم الجوال يمنع تكرار العميل ويجمع حجوزاته، فأضفه إن توفر.</p>`+extraH;
-d.innerHTML=`<h3 class="dlg-h">${S.t} — ${id?"تعديل":"جديد"}${DLG_X}</h3>${extraH}${S.f.map(f=>`<div class="f" data-f="${f[0]}"><label>${f[1]}${f[3]?" *":""}</label>${inp(f)}</div>`).join("")}${k=="leads"?`<div id="lossbox" class="sec" style="display:none;border:2px solid var(--bad)"><h3 style="color:var(--bad)">تسجيل خسارة</h3><div class="f"><label>سبب الخسارة *</label><select id="lb_r"><option value=""></option>${LOSSs().map(x=>`<option>${esc(x)}</option>`).join("")}<option value="__other">أخرى…</option></select><input id="lb_o" placeholder="اكتب سبب الخسارة" style="margin-top:6px;display:none"></div><div class="f"><label>تفاصيل (اختياري): ماذا قال العميل؟ وإلى أين اتجه؟</label><textarea id="lb_n" rows="2"></textarea></div><div class="bar"><button class="btn d" id="lb_ok">تأكيد الخسارة</button><button class="btn g" id="lb_x">تراجع</button></div></div>`:""}
+d.innerHTML=`<h3 class="dlg-h">${S.t} — ${id?"تعديل":"جديد"}${DLG_X}</h3>${extraH}${formH(k,S,inp)}${k=="leads"?`<div id="lossbox" class="sec" style="display:none;border:2px solid var(--bad)"><h3 style="color:var(--bad)">تسجيل خسارة</h3><div class="f"><label>سبب الخسارة *</label><select id="lb_r"><option value=""></option>${LOSSs().map(x=>`<option>${esc(x)}</option>`).join("")}<option value="__other">أخرى…</option></select><input id="lb_o" placeholder="اكتب سبب الخسارة" style="margin-top:6px;display:none"></div><div class="f"><label>تفاصيل (اختياري): ماذا قال العميل؟ وإلى أين اتجه؟</label><textarea id="lb_n" rows="2"></textarea></div><div class="bar"><button class="btn d" id="lb_ok">تأكيد الخسارة</button><button class="btn g" id="lb_x">تراجع</button></div></div>`:""}
 <div id="er" class="err"></div><div class="bar" id="mainbar"><button class="btn" id="sv">حفظ</button><button class="btn g" id="cl">إلغاء</button>${k=="leads"&&r.result!="مغلق"?'<button class="btn d" id="lossb" style="background:transparent;color:var(--bad);border:1px solid var(--bad)">✕ تسجيل خسارة</button>':""}${k=="leads"&&r.result=="مغلق"?'<button class="btn g" id="reopen">↺ إعادة فتح</button>':""}${id?'<button class="btn d" id="dl">حذف</button>':""}</div>`;
+d.classList.toggle("wide",!!LAYOUT[k]);if(k=="leads")d.querySelector('[data-k="title"]').placeholder="اختياري: يُكتب تلقائياً من الخدمة واسم العميل";
 d.showModal();$("#cl").onclick=()=>d.close();
 // واتساب: الرابط يأخذ نص الرسالة الظاهر لحظة الضغط، والقائمة تتحدث مع تغيّر الخدمة أو الحالة
 const waCtx=()=>{if(k=="clients")return{l:{service:r.service,owner:ME},c:r};const cur=readForm(d,r);return{l:cur,c:D.clients.find(x=>x.id==cur.client)}};
@@ -283,6 +297,7 @@ if(k=="clients"){n.phone=normP(n.phone);if(!n.phone&&!n.email)e.push("أدخل �
 const du=D.clients.find(c=>c.id!=n.id&&((n.phone&&normP(c.phone)==n.phone)||(n.email&&c.email&&c.email.toLowerCase()==n.email.toLowerCase())));if(du)e.push("العميل موجود مسبقاً: "+du.name+" — اربط الاستفسار به بدل إنشاء عميل جديد")}
 let nc=null;if(n.client=="__new"){const nm=$("#nc_n").value.trim(),ph=normP($("#nc_p").value);if(!nm)e.push("اكتب اسم العميل الجديد");if(!ph)e.push("أدخل جوال العميل الجديد");else if(!/^05\d{8}$/.test(ph))e.push("صيغة جوال العميل الجديد يجب أن تكون 05XXXXXXXX");else{const du=D.clients.find(c=>normP(c.phone)==ph);if(du)e.push("هذا الجوال مسجّل للعميل: "+esc(du.name)+" — اختره من القائمة")}
 nc={id:uid(),name:nm,phone:ph,status:"جديد",source:n.channel||"",service:n.service||n.space||""};n.client=nc.id}
+if(k=="leads"&&!n.title)n.title=[n.service,nc?nc.name:cname(n.client)].filter(Boolean).join(" — ")||"استفسار";// العنوان تلقائي إذا تُرك فارغاً
 if(k=="leads"&&n.result=="مغلق"&&!n.loss)e.push("سبب الخسارة إلزامي عند الإغلاق بدون حجز");
 if(k=="leads"&&n.result!="حجز"&&D.bookings.some(b=>b.lead==n.id))e.push("هذا الاستفسار مرتبط بحجز، لذا يجب أن تبقى نتيجته \"حجز\". احذف الحجز أو فك ربطه أولاً.");
 if(k=="bookings"&&n.lead){const l=D.leads.find(x=>x.id==n.lead);if(l&&n.client&&l.client&&l.client!=n.client)e.push("الاستفسار المرتبط يخص عميلاً آخر: "+cname(l.client))}
@@ -737,7 +752,7 @@ return`<p style="margin:6px 0">${miss.length?`<span class="bad">⚠ يلزم ر�
 <div class="f"><label>المساحة إذا لم تكن في الملف</label><select id="bk_ds"><option value=""></option>${SVs().map(x=>`<option ${x==B.defSpace?"selected":""}>${esc(x)}</option>`).join("")}</select></div>
 <div class="f"><label>ترتيب التاريخ</label><select id="bk_ord">${[["auto","تلقائي"],["dmy","يوم/شهر/سنة"],["mdy","شهر/يوم/سنة"]].map(([v,l])=>`<option value="${v}" ${v==B.ord?"selected":""}>${l}</option>`).join("")}</select></div></div></details>`})()}
 ${bkPickH(R)}<div class="tw"><table><tr><th>#</th><th>العميل</th><th>الجوال</th><th>المساحة</th><th>البداية</th><th>النهاية</th><th>المستحق</th><th>المحصّل</th><th>الحالة</th></tr>${R.slice().sort((a,b)=>(b.err.length?2:b.warn.length?1:0)-(a.err.length?2:a.warn.length?1:0)||a.i-b.i).slice(0,50).map(r=>`<tr><td>${r.i+1}</td><td>${esc(r.name)}${r.ext?` <span class="hint">#${esc(r.ext)}</span>`:""}${r.cl&&nmKey(r.cl.name)!=r.nn?`<br><span class="hint">← ${esc(r.cl.name)}</span>`:r.newC?`<br><span class="hint">(عميل جديد)</span>`:""}</td><td>${esc(r.phone)}</td><td>${esc(r.space)}</td><td>${esc(r.start.replace("T"," "))}</td><td>${esc(r.end.replace("T"," "))}</td><td>${r.due.toLocaleString("ar-SA")}</td><td>${r.paid.toLocaleString("ar-SA")}</td><td style="white-space:normal">${r.err.length?`<span class="bad">${esc(r.err.join("، "))}</span>`:r.ex?`<span class="warn">${r.exBy=="date"?"تحديث المبالغ":"تحديث"}</span>`:'<span class="ok">جديد</span>'}${r.warn.length?` <span class="hint">${esc(r.warn.join("، "))}</span>`:""}</td></tr>`).join("")}</table></div>${R.length>50?`<p class="hint">معروض أول 50 من ${R.length}</p>`:""}
-<div class="bar" style="margin-top:8px"><button class="btn" id="bk_go" ${ok.length?"":"disabled"}>استيراد: ${nw} جديد · ${up} تحديث</button>${R.length-ok.length?`<span class="bad">${R.length-ok.length} صف فيه مشكلة ولن يُستورد (تظهر أعلى الجدول)</span>`:""}</div>`;
+<div class="bar" style="margin-top:8px"><button class="btn" id="bk_go" ${ok.length?"":"disabled"}>استيراد: ${nw} جديد · ${up} تحديث</button>${R.length-ok.length?`<span class="bad">${R.length-ok.length} صف يحتوي على خطأ ولن يُستورد (تظهر أعلى الجدول)</span>`:""}</div>`;
 $("#bk_det").ontoggle=e=>B.open=e.target.open}
 async function bkImport(){const M=IMP.bk.map,has=k=>M[k]!==""&&M[k]!=null,R=bkRows().filter(r=>!r.err.length),msg=t=>$("#bk_msg").innerHTML=t;$("#bk_go").disabled=true;let n=0,u=0,fail="";const B=impBatch("حجوزات");
 for(const r of R){let cl=r.cl&&D.clients.find(c=>c.id==r.cl.id);
@@ -799,20 +814,30 @@ let EMP=null;// null = الموظف الحالي، "" = الفريق كامل
 const ownOf=l=>(l.owner||"").trim().toLowerCase();
 function empStats(ls){const open=ls.filter(l=>l.result=="مفتوح"),t=today(),ms=ls.map(mins).filter(x=>x!=null),won=ls.filter(l=>l.result=="حجز").length,lost=ls.filter(l=>l.result=="مغلق").length;
 return{open:open.length,over:open.filter(l=>l.next&&l.next<t).length,tod:open.filter(l=>l.next==t).length,nonext:open.filter(l=>!l.next).length,norep:ls.filter(noReply).length,avg:ms.length?Math.round(ms.reduce((a,b)=>a+b,0)/ms.length):null,won,lost,conv:won+lost?Math.round(won/(won+lost)*100)+"%":"—"}}
-function mine(m){const emp=EMP===null?ME:EMP,list=owners();const t=today();
-const sel=`<select id="emp"><option value="" ${emp===""?"selected":""}>الفريق كامل</option>${list.map(o=>`<option value="${esc(o)}" ${o==emp?"selected":""}>${esc(nameOf(o))}${o==ME?" (أنا)":""}</option>`).join("")}${!D.leads.some(l=>!ownOf(l)&&l.result=="مفتوح")?"":`<option value="__none" ${emp=="__none"?"selected":""}>بلا مسؤول</option>`}</select>`;
-let body="";
-if(emp===""){const rows=list.map(o=>[o,empStats(D.leads.filter(l=>ownOf(l)==o))]);
-body=`<div class="tw"><table><tr><th>الموظف</th><th>مفتوحة</th><th>متأخرة</th><th>اليوم</th><th>بلا موعد</th><th>بلا رد</th><th>متوسط أول رد</th><th>محجوزة</th><th>خسارات</th><th>التحويل</th></tr>${rows.map(([o,s])=>`<tr class="r emp" data-o="${esc(o)}"><td><b>${esc(nameOf(o))}</b></td><td>${s.open}</td><td class="${s.over?"bad":""}">${s.over}</td><td class="${s.tod?"warn":""}">${s.tod}</td><td class="${s.nonext?"bad":""}">${s.nonext}</td><td class="${s.norep?"bad":""}">${s.norep}</td><td>${fmtM(s.avg)}</td><td class="ok">${s.won}</td><td>${s.lost}</td><td>${s.conv}</td></tr>`).join("")||`<tr><td colspan="10" class="hint">لا يوجد موظفون مسجلون على استفسارات بعد</td></tr>`}</table></div><p class="hint">اضغط على اسم الموظف لعرض قائمته.</p>`}
-else{const ls=D.leads.filter(l=>emp=="__none"?!ownOf(l):ownOf(l)==emp),open=ls.filter(l=>l.result=="مفتوح"),s=empStats(ls);
-const byNext=(a,b)=>(a.next||"").localeCompare(b.next||"");
-const G=[["متأخرة",open.filter(l=>l.next&&l.next<t).sort(byNext),"var(--bad)"],["اليوم",open.filter(l=>l.next==t),"var(--warn)"],["بلا رد بعد",ls.filter(noReply),"var(--bad)"],["بلا موعد متابعة",open.filter(l=>!l.next),"var(--bad)"],["القادمة",open.filter(l=>l.next&&l.next>t).sort(byNext),"var(--ac)"]];
-const K=[["مفتوحة",s.open],["متأخرة",s.over],["اليوم",s.tod],["بلا رد",s.norep],["متوسط أول رد",fmtM(s.avg)],["محجوزة",s.won],["خسارات",s.lost],["التحويل",s.conv]];
-body=`<div class="grid">${K.map(x=>`<div class="k" style="cursor:default"><b>${x[1]}</b><span>${x[0]}</span></div>`).join("")}</div>
-${G.map(([h,a,c])=>`<div class="sec" style="border-right:4px solid ${c}"><h3>${h} (${a.length})</h3>${a.length?table("leads",a):'<span class="hint">لا يوجد ✓</span>'}</div>`).join("")}
-<div class="sec"><h3>آخر المحسومة</h3>${table("leads",ls.filter(l=>l.result!="مفتوح").sort((a,b)=>(lostAt(b)||"").localeCompare(lostAt(a)||"")).slice(0,10))}</div>`}
-m.innerHTML=`<div class="bar"><b>متابعات الموظفين</b>${sel}${emp&&emp!=="__none"?`<button class="btn" id="addm">+ استفسار جديد</button>`:""}</div>${body}`;
-$("#emp").onchange=e=>{EMP=e.target.value;view()};if($("#addm"))$("#addm").onclick=()=>{edit("leads");const o=$('#dlg [data-k="owner"]');if(o)o.value=emp};
+// ===== مهام اليوم (الصفحة الرئيسية): 4 مؤشرات، ثم قائمة واحدة بما يتطلب إجراءً مرتبة حسب الأولوية =====
+const ACT=[["norep","لم يُرد عليه","bad"],["over","متابعة متأخرة","bad"],["nonext","بدون موعد متابعة","warn"],["noown","بدون مسؤول","warn"],["tod","متابعة اليوم","ok"]];
+function actOf(l,t,team){if(l.result!="مفتوح")return null;if(noReply(l))return"norep";if(l.next&&l.next<t)return"over";if(!l.next)return"nonext";if(team&&!ownOf(l))return"noown";if(l.next==t)return"tod";return null}
+const dLabel=d=>{try{return new Date(d+"T12:00").toLocaleDateString("ar-SA-u-ca-gregory",{weekday:"long",day:"numeric",month:"long"})}catch(_){return d}};
+function mine(m){const emp=EMP===null?ME:EMP,list=owners(),t=today(),team=emp==="";
+const sel=`<select id="emp" style="flex:0 1 220px"><option value="" ${team?"selected":""}>الفريق كامل</option>${list.map(o=>`<option value="${esc(o)}" ${o==emp?"selected":""}>${esc(nameOf(o))}${o==ME?" (أنا)":""}</option>`).join("")}${!D.leads.some(l=>!ownOf(l)&&l.result=="مفتوح")?"":`<option value="__none" ${emp=="__none"?"selected":""}>بدون مسؤول</option>`}</select>`;
+const ls=team?D.leads:D.leads.filter(l=>emp=="__none"?!ownOf(l):ownOf(l)==emp),s=empStats(ls);
+const pr=Object.fromEntries(ACT.map((x,i)=>[x[0],i]));
+const acts=ls.map(l=>[l,actOf(l,t,team)]).filter(x=>x[1]).sort((x,y)=>pr[x[1]]-pr[y[1]]||(x[0].next||x[0].arrived||"").localeCompare(y[0].next||y[0].arrived||""));
+const nx=new Date(t);nx.setDate(nx.getDate()+7);const wk=nx.toISOString().slice(0,10);
+const up=ls.filter(l=>l.result=="مفتوح"&&l.next>t&&l.next<=wk&&!noReply(l)).sort((x,y)=>x.next.localeCompare(y.next));
+const K=[["الاستفسارات المفتوحة",s.open,""],["متابعات متأخرة",s.over,s.over?"bad":""],["لم يُرد عليها",s.norep,s.norep?"bad":""],["متوسط زمن أول رد",fmtM(s.avg),""]];
+const cnts=ACT.map(x=>[x,acts.filter(a=>a[1]==x[0]).length]).filter(x=>x[1]);
+const row=(l,why)=>{const c=D.clients.find(x=>x.id==l.client),a=why&&ACT[pr[why]];return`<tr class="r" data-k="leads" data-id="${esc(l.id)}">${a?`<td><span class="tag ${a[2]}">${a[1]}</span></td>`:""}<td><b>${esc(l.title)}</b></td><td>${esc(cname(l.client))}${c&&normP(c.phone)?`<div class="hint" dir="ltr" style="text-align:right">${esc(normP(c.phone))}</div>`:""}</td><td>${esc(l.service||"")}</td><td>${esc(l.channel||"")}</td>${team?`<td>${esc(ownOf(l)?nameOf(l.owner):"—")}</td>`:""}<td>${esc(l.next||"—")}</td>${qa(l)}</tr>`};
+const head=w=>`<tr>${w?"<th>الإجراء المطلوب</th>":""}<th>الاستفسار</th><th>العميل</th><th>الخدمة</th><th>القناة</th>${team?"<th>المسؤول</th>":""}<th>موعد المتابعة</th><th>إجراءات سريعة</th></tr>`;
+const teamH=team?`<div class="sec"><h3>توزيع العمل على الفريق</h3><div class="tw"><table><tr><th>الموظف</th><th>المفتوحة</th><th>متأخرة</th><th>لم يُرد عليها</th><th>بدون موعد</th><th>متابعة اليوم</th><th>متوسط أول رد</th></tr>${list.map(o=>[o,empStats(D.leads.filter(l=>ownOf(l)==o))]).map(([o,x])=>`<tr class="r emp" data-o="${esc(o)}"><td><b>${esc(nameOf(o))}</b></td><td>${x.open}</td><td class="${x.over?"bad":""}">${x.over}</td><td class="${x.norep?"bad":""}">${x.norep}</td><td class="${x.nonext?"warn":""}">${x.nonext}</td><td>${x.tod}</td><td>${fmtM(x.avg)}</td></tr>`).join("")||`<tr><td colspan="7" class="hint">لا يوجد موظفون مسجلون على استفسارات</td></tr>`}</table></div><p class="hint">اضغط على اسم الموظف لعرض مهامه.</p></div>`:"";
+m.innerHTML=`${bkNag()}<div class="bar"><b>مهام اليوم</b><span class="hint">${esc(dLabel(t))}</span>${sel}<button class="btn" id="addm">+ استفسار جديد</button></div>
+<div class="grid">${K.map(x=>`<div class="k" style="cursor:default"><b class="${x[2]}">${x[1]}</b><span>${x[0]}</span></div>`).join("")}</div>
+<div class="sec"><div class="shd"><h3>تتطلب إجراءً (${acts.length})</h3><span class="hint">${cnts.map(([x,n])=>`${x[1]}: ${n}`).join(" · ")}</span></div>${acts.length?`<div class="tw"><table>${head(1)}${acts.map(([l,w])=>row(l,w)).join("")}</table></div>`:'<p class="ok" style="margin:6px 0">لا توجد مهام معلّقة ✓</p>'}</div>
+${teamH}
+<div class="sec"><h3>المتابعات القادمة خلال 7 أيام (${up.length})</h3>${up.length?`<div class="tw"><table>${head(0)}${up.map(l=>row(l)).join("")}</table></div>`:'<span class="hint">لا توجد متابعات مجدولة</span>'}</div>`;
+$("#emp").onchange=e=>{EMP=e.target.value;view()};
+$("#addm").onclick=()=>{edit("leads");const o=$('#dlg [data-k="owner"]');if(o&&emp&&emp!="__none")o.value=emp};
+if($("#go_bk"))$("#go_bk").onclick=()=>{tab="settings";view();setTimeout(()=>$("#bu_x")?.scrollIntoView({block:"center"}),50)};
 m.querySelectorAll("tr.emp").forEach(tr=>tr.onclick=()=>{EMP=tr.dataset.o;view()});
 m.querySelectorAll("tr.r[data-id]").forEach(tr=>tr.onclick=()=>edit(tr.dataset.k,tr.dataset.id))}
 // ===== قوائم اختيار فيها بحث: أي قائمة فيها 8 خيارات أو أكثر تصير تقبل الكتابة للبحث =====
@@ -839,10 +864,24 @@ list.onmousedown=e=>{e.preventDefault();const d=e.target.closest(".ss-o");if(d)p
 inp.onblur=()=>{list.hidden=true;sync()};sync()}
 // أي قائمة تنضاف للصفحة أو النوافذ تتحول تلقائياً
 let ssQ=false;new MutationObserver(()=>{if(ssQ)return;ssQ=true;requestAnimationFrame(()=>{ssQ=false;document.querySelectorAll("select:not([data-ss])").forEach(enhanceSel)})}).observe(document.body,{childList:true,subtree:true});
+// ===== أزرار سريعة في صفوف الاستفسارات: تسجيل الرد، واتساب، اتصال، تأجيل المتابعة (دون فتح النافذة) =====
+const nowL=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
+const addDays=n=>{const x=new Date(today()+"T12:00Z");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+function qa(l){const c=D.clients.find(x=>x.id==l.client),ph=c&&normP(c.phone),t=c&&tplMatch(l)[0],wa=c&&waLink(c.phone,t?tplFill(t.text,l,c):"");
+return`<td class="qa-c">${noReply(l)?`<button class="qa qa-r" data-a="rep" data-id="${esc(l.id)}" title="تسجيل وقت الرد الآن">✓ تم الرد</button>`:""}${wa?`<a class="qa" href="${esc(wa)}" target="_blank" rel="noopener">واتساب</a>`:""}${/^05\d{8}$/.test(ph||"")?`<a class="qa" href="tel:${ph}">اتصال</a>`:""}${l.result=="مفتوح"?`<button class="qa" data-a="snz" data-id="${esc(l.id)}" title="تأجيل موعد المتابعة">تأجيل ▾</button>`:""}</td>`}
+async function qaSave(l,ch,msg){const n={...l,...ch};const err=await sbSave("leads",n,VER[l.id]);if(err){alert(err);return}const i=D.leads.findIndex(x=>x.id==l.id);if(i>=0)D.leads[i]=n;view();setSt(msg)}
+const qaClose=()=>document.querySelectorAll(".qa-m").forEach(x=>x.remove());
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".qa,.qa-o");if(!e.target.closest||!e.target.closest(".qa-m"))qaClose();if(!b)return;
+e.stopPropagation();if(b.tagName=="A")return;e.preventDefault();const l=D.leads.find(x=>x.id==b.dataset.id);if(!l)return;
+if(b.classList.contains("qa-o")){qaClose();const d=addDays(+b.dataset.d);return qaSave(l,{next:d},"أُجّلت المتابعة إلى "+d)}
+if(b.dataset.a=="rep")return qaSave(l,{reply:nowL()},"سُجّل وقت الرد");
+if(b.dataset.a=="snz"){const r=b.getBoundingClientRect(),m=document.createElement("div");m.className="qa-m";m.style.top=(r.bottom+4)+"px";m.style.left=Math.max(8,r.right-170)+"px";
+m.innerHTML=[[1,"غداً"],[3,"بعد 3 أيام"],[7,"بعد أسبوع"],[14,"بعد أسبوعين"]].map(([n,t])=>`<button class="qa-o" data-d="${n}" data-id="${esc(l.id)}">${t}<span class="hint">${addDays(n)}</span></button>`).join("");document.body.append(m)}},true);
+addEventListener("scroll",qaClose,true);
 // زر ✕ يقفل أي نافذة (و Esc بعد)
 const DLG_X=`<button type="button" class="btn g dlg-x" title="إغلاق" aria-label="إغلاق">✕</button>`;
-function boot(){$("#dlg").addEventListener("click",e=>{if(e.target.closest(".dlg-x"))$("#dlg").close()});$("#nav").innerHTML=[["dash","اللوحة"],["mine","متابعاتي"],["leads",SCH.leads.t],["clients",SCH.clients.t],["bookings",SCH.bookings.t],["loyalty","الولاء"],["reports","التقارير"],["faq",SCH.faq.t],["import","الاستيراد"],["settings","الإعدادات"]].map(x=>`<button data-t="${x[0]}">${x[1]}</button>`).join("");
-$("#nav").onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;fv="";fsp="";fcat="";view()}};
+function boot(){$("#dlg").addEventListener("click",e=>{if(e.target.closest(".dlg-x"))$("#dlg").close()});$("#dlg").addEventListener("close",()=>{if(!$("#dlg").open)$("#dlg").classList.remove("wide")});$("#nav").innerHTML=GROUPS.map(g=>`<button data-g="${g[0]}" data-t="${g[2][0][0]}">${g[1]}</button>`).join("");
+const goTab=e=>{const t=e.target.dataset&&e.target.dataset.t;if(t){tab=t;fv="";fsp="";fcat="";view();scrollTo(0,0)}};$("#nav").onclick=goTab;$("#sub").onclick=goTab;
 $("#gs").oninput=e=>{q=e.target.value;if($("#lq"))$("#lq").value=q;if(q&&!SCH[tab])tab="clients";if(SCH[tab])view()};view()}
 boot();
 (async()=>{
