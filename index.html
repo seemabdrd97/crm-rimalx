@@ -71,7 +71,9 @@ tr.picked{background:var(--ac2)}#selbar .bar{background:var(--card);border:1px s
 <dialog id="dlg"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-const APP_VER="2026-12-06 (تنظيف ولغة موحدة)";
+const APP_VER="2026-12-07 (ترتيب العملاء بتاريخ الإضافة)";
+// تاريخ إضافة السجل؛ السجلات القديمة بدونه تأخذ آخر تعديل كبديل
+const addedAt=r=>r.added_at||VER[r.id]||"";
 // مراحل البيع فقط (قبل القرار). القرار نفسه في "النتيجة": مفتوح / حجز / مغلق. وما بعد البيع (الدفع) في الحجوزات
 const STAGES=["استفسار","تأهيل","عرض","متابعة"];
 // السجلات القديمة اللي مرحلتها حجز/دفع/تجربة/تجديد تُعرض كـ "متابعة"
@@ -149,7 +151,7 @@ async function sbSave(k,n,base){setSt("جارٍ الحفظ...");
 if(base){const{data:cur,error:e1}=await sb.from("records").select("updated_at").eq("id",n.id).maybeSingle();
 if(e1){setSt("تعذّر الحفظ");return "تعذّر الاتصال بقاعدة البيانات: "+e1.message}
 if(cur&&new Date(cur.updated_at).getTime()!=new Date(base).getTime()){setSt("تعارض");return "عدّل شخص آخر هذا السجل بعد فتحك له. أغلق النافذة وافتحه من جديد ثم أعد التعديل."}}
-const now=new Date().toISOString();n.updated_by=ME;n.updated_at_local=now;
+const now=new Date().toISOString();n.updated_by=ME;n.updated_at_local=now;if(!base&&!n.added_at&&!VER[n.id])n.added_at=now;// تاريخ الإضافة يُكتب مرة واحدة عند إنشاء السجل
 const{data,error}=await sb.from("records").upsert({id:n.id,kind:k,data:n,updated_at:now}).select("updated_at").single();
 if(error){setSt("تعذّر الحفظ");return "تعذّر الحفظ: "+error.message}
 VER[n.id]=data.updated_at;setSt("تم الحفظ");return ""}
@@ -169,8 +171,8 @@ async function doLogin(){$("#lerr").textContent="";const{error}=await sb.auth.si
 async function start(){const{data:u}=await sb.auth.getUser();ME=((u&&u.user&&u.user.email)||"").toLowerCase();
 try{const{data:s,error:se}=await sb.from("staff").select("role").eq("email",ME).maybeSingle();ROLE=se?"staff":(s&&s.role)||"staff"}catch(_){ROLE="staff"}/* عند أي خطأ: صلاحية موظف عادي، ولا تُعطى صلاحية المشرف إلا من جدول staff */$("#login").style.display="none";$("#out").style.display="";setSt("متصل");await pull();sb.channel("rec").on("postgres_changes",{event:"*",schema:"public",table:"records"},schedPull).subscribe();setInterval(pull,120000)}// التحديث الفوري يأتي من Supabase، والتحميل الدوري احتياط كل دقيقتين
 function cell(k,f,r){const v=k=="leads"&&f[0]=="stage"?stageOf(r):r[f[0]];if(k=="clients"&&f[0]=="phone"&&!normP(v))return`<span class="warn">⚠ بدون جوال</span>`;if(f[2]=="owner")return esc(nameOf(v));if(f[2]=="calc")return `<span class="tag">${esc(payOf(r))}</span>`;if(f[2]=="ref")return esc(cname(v));if(f[2]=="num")return v?Number(v).toLocaleString("ar-SA"):"";if(f[2]=="dt"&&v)return esc(v.replace("T"," "));if(f[2]=="sel"&&v)return `<span class="tag">${esc(v)}</span>`;return esc(v)}
-function extra(k,r){if(k=="clients")return`<td>${D.leads.filter(l=>l.client==r.id).length} / ${D.bookings.filter(b=>b.client==r.id).length}</td>`;if(k=="leads"){const m=mins(r);return`<td>${isVisit(r)?'<span class="hint">زيارة</span>':fmtM(m)}</td><td>${complete(k,r)}</td>`}if(k=="bookings")return`<td>${hrs(r)}</td><td class="${rem(r)>0?"warn":"ok"}">${rem(r).toLocaleString("ar-SA")}</td><td>${r.audit=="تم التدقيق"?'<span class="ok">✓ مدقق</span>':'<span class="hint">بانتظار</span>'}</td><td>${complete(k,r)}</td>`;return""}
-const EH={clients:"<th>استفسارات / حجوزات</th>",leads:"<th>زمن أول رد</th><th>اكتمال</th>",bookings:"<th>الساعات</th><th>المتبقي</th><th>التدقيق</th><th>اكتمال</th>",faq:""};
+function extra(k,r){if(k=="clients")return`<td>${D.leads.filter(l=>l.client==r.id).length} / ${D.bookings.filter(b=>b.client==r.id).length}</td><td class="hint">${esc(addedAt(r).slice(0,10))}</td>`;if(k=="leads"){const m=mins(r);return`<td>${isVisit(r)?'<span class="hint">زيارة</span>':fmtM(m)}</td><td>${complete(k,r)}</td>`}if(k=="bookings")return`<td>${hrs(r)}</td><td class="${rem(r)>0?"warn":"ok"}">${rem(r).toLocaleString("ar-SA")}</td><td>${r.audit=="تم التدقيق"?'<span class="ok">✓ مدقق</span>':'<span class="hint">بانتظار</span>'}</td><td>${complete(k,r)}</td>`;return""}
+const EH={clients:"<th>استفسارات / حجوزات</th><th>تاريخ الإضافة</th>",leads:"<th>زمن أول رد</th><th>اكتمال</th>",bookings:"<th>الساعات</th><th>المتبقي</th><th>التدقيق</th><th>اكتمال</th>",faq:""};
 function match(k,r){const s=q.trim().toLowerCase();if(!s)return true;const n=normP(s);const hay=Object.values(r).join(" ").toLowerCase()+" "+(r.client?cname(r.client).toLowerCase():"");return hay.includes(s)||(n.length>=5&&normP(r.phone||"").includes(n))}
 // sel = جدول بخانات تحديد (الحجوزات): تحديد الكل، وShift للتحديد من-إلى
 function table(k,rows,sel){const S=SCH[k];const cols=S.f.slice(0,k=="clients"?6:8);return`<div class="tw"><table><tr>${sel?`<th style="width:30px"><input type="checkbox" id="selall" title="تحديد الكل" style="width:auto"></th>`:""}${cols.map(f=>`<th>${f[1].replace(/ \(.*\)/,"")}</th>`).join("")}${EH[k]}</tr>${rows.map((r,i)=>`<tr class="r${sel&&SELB.has(r.id)?" picked":""}" data-k="${k}" data-id="${esc(r.id)}">${sel?`<td><input type="checkbox" class="rsel" data-i="${i}" style="width:auto" ${SELB.has(r.id)?"checked":""}></td>`:""}${cols.map(f=>`<td>${cell(k,f,r)}</td>`).join("")}${extra(k,r)}</tr>`).join("")||`<tr><td colspan="12" class="hint">لا توجد سجلات</td></tr>`}</table></div>`}
@@ -189,6 +191,7 @@ if(fv=="open")rows=rows.filter(r=>r.result=="مفتوح");if(fv=="lost")rows=row
 if(fv=="unpaid")rows=rows.filter(r=>rem(r)>0);if(fv=="audit")rows=rows.filter(r=>r.audit!="تم التدقيق");
 if(fv=="dup"){const c={};D.clients.forEach(x=>{const p=normP(x.phone);if(p)c[p]=(c[p]||0)+1});rows=rows.filter(r=>c[normP(r.phone)]>1).sort((a,b)=>normP(a.phone).localeCompare(normP(b.phone)))}
 if(fv=="nophone")rows=rows.filter(r=>!normP(r.phone));
+if(k=="clients"&&fv!="dup")rows.sort((a,b)=>addedAt(b).localeCompare(addedAt(a)));// العملاء: الأحدث إضافة فوق
 if(fv=="bdup"){const bk=b=>b.client+"|"+b.start+"|"+(b.space||""),c={};D.bookings.forEach(b=>c[bk(b)]=(c[bk(b)]||0)+1);rows=rows.filter(r=>c[bk(r)]>1).sort((a,b)=>bk(a).localeCompare(bk(b)))}
 if(k=="bookings"&&fcat)rows=rows.filter(r=>catOf(r.space)==fcat);
 if(k=="bookings"&&fsp)rows=rows.filter(r=>(r.space||"")==fsp);
